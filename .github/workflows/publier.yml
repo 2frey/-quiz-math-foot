@@ -1,4 +1,5 @@
-# Publication automatique des outils du hub - VERSION 1.1 (2026-12-05)
+# Publication automatique des outils du hub - VERSION 1.2 (2026-12-05)
+# 1.2 : pas de fichier .pyc cree par Python ; message de commit de secours
 # 1.1 : git pull --rebase avant push (evite l'echec quand le robot hub-commun a publie juste avant)
 # Declenchement : des qu'un fichier .html est depose dans le dossier a-publier/
 name: Publier les outils
@@ -19,6 +20,8 @@ concurrency:
 jobs:
   publier:
     runs-on: ubuntu-latest
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -37,7 +40,11 @@ jobs:
           if git diff --cached --quiet; then
             echo "Rien a publier."
           else
-            git commit -F /tmp/commit_message.txt
+            if [ -f /tmp/commit_message.txt ]; then
+              git commit -F /tmp/commit_message.txt
+            else
+              git commit -m "Robot : mise a jour automatique"
+            fi
             git pull --rebase
             git push
           fi
