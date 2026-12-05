@@ -1,4 +1,5 @@
-# Publication automatique des outils du hub - VERSION 1.0 (2026-11-07)
+# Publication automatique des outils du hub - VERSION 1.1 (2026-12-05)
+# 1.1 : git pull --rebase avant push (evite l'echec quand le robot hub-commun a publie juste avant)
 # Declenchement : des qu'un fichier .html est depose dans le dossier a-publier/
 name: Publier les outils
 
@@ -37,5 +38,6 @@ jobs:
             echo "Rien a publier."
           else
             git commit -F /tmp/commit_message.txt
+            git pull --rebase
             git push
           fi
