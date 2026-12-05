@@ -1,4 +1,4 @@
-# Dossier a-publier (version 1.4)
+# Dossier a-publier (version 1.5)
 
 Depose ici un fichier `.html` : le robot GitHub le controle, le publie a la racine
 (sans numero de version dans le nom), ajoute sa carte au hub et monte la version du hub.
@@ -35,3 +35,7 @@ Le robot ajoute aussi la date d'ajout (`ajout`) : la carte du hub porte le badge
 Onglet **Actions** du depot, dernier passage en rouge : la raison est ecrite en francais.
 Le fichier reste dans a-publier/ : corrige-le et depose-le de nouveau.
 Pour annuler une publication : bouton **Revert** du commit dans GitHub Desktop.
+
+## Historique
+- 1.5 (2026-12-05) : le robot recupere les changements en ligne avant d'envoyer (git pull --rebase),
+  pour ne plus echouer quand le robot hub-commun a publie juste avant.
