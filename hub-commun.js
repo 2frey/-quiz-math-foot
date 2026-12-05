@@ -1,4 +1,4 @@
-/* hub-commun.js - VERSION 1.4 (2026-12-05)  [1.4 : Espace Parent plein ecran, onglets en bas (Resume, Enfants, Resultats, Rapport, Reglages), enregistrement automatique ; 1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
+/* hub-commun.js - VERSION 1.5 (2026-12-05)  [1.5 : resultats centralises dans Firebase (collection « resultats »), lus par l'Espace Parent ; 1.4 : Espace Parent plein ecran, onglets en bas (Resume, Enfants, Resultats, Rapport, Reglages), enregistrement automatique ; 1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
    Partage entre tous les outils du hub « Mes jeux pour apprendre » :
    1. barre fixe en HAUT avec le bouton « ← Retour aux jeux » (retour au hub) ;
    2. Mode Parent partage (code) pour les outils qui n'ont pas leur propre Mode Parent ;
@@ -17,7 +17,7 @@
 (function () {
   "use strict";
   if (window.HubCommun) return;
-  var VERSION = "1.4";
+  var VERSION = "1.5";
   var K_HIST = "hub:historique", K_CODE = "hub:codeParent", K_SESS = "hub:parentActif", K_ONG = "hub:parentOnglet", K_RESTER = "hub:parentResterConnecte", K_CATA = "hub:catalogue", MAX = 500;
   var enIframe = false;
   try { enIframe = window.self !== window.top; } catch (e) { enIframe = true; }
@@ -33,8 +33,15 @@
   function $(id) { return document.getElementById(id); }
 
   /* ---------- historique ---------- */
+  /* v1.5 : chaque résultat est gardé sur l'appareil ET envoyé dans Firebase (collection « resultats »).
+     L'Espace Parent (compte parent connecté) lit tous les résultats de tous les appareils. */
+  var K_FILE = "hub:resultatsAEnvoyer", K_LIGNE = "hub:historiqueEnLigne";
   var Hist = {
-    lister: function () { return lire(K_HIST, []); },
+    lister: function () {
+      var vus = {}, l = [];
+      lire(K_HIST, []).concat(lire(K_LIGNE, [])).forEach(function (e) { if (e && e.id && !vus[e.id]) { vus[e.id] = 1; l.push(e); } });
+      return l.sort(function (a, b) { return (a.date || 0) - (b.date || 0); });
+    },
     enregistrer: function (e) {
       var l = lire(K_HIST, []);
       e = e || {};
@@ -44,9 +51,12 @@
       l.push(e);
       if (l.length > MAX) l = l.slice(l.length - MAX);
       ecrire(K_HIST, l);
+      var f = lire(K_FILE, []); f.push(e.id); ecrire(K_FILE, f);
+      setTimeout(function () { envoyerResultats(); }, 0);
       return e;
     },
-    effacer: function () { ecrire(K_HIST, []); }
+    effacer: function () { ecrire(K_HIST, []); ecrire(K_FILE, []); },   /* cet appareil seulement */
+    enAttente: function () { return lire(K_FILE, []).length; }
   };
 
   /* ---------- Mode Parent partage ---------- */
@@ -209,7 +219,7 @@
       "<input id=\"hubc-c1\" type=\"password\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"Nouveau code\">" +
       "<input id=\"hubc-c2\" type=\"password\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"Répète le nouveau code\">" +
       "<div class=\"hubc-msg\" id=\"hubc-msg\"></div><button class=\"hubc-b\" id=\"hubc-ok\">Changer le code</button></div>" +
-      "<div id=\"hubc-compte\"></div><p class=\"hubc-note\">Version hub-commun " + VERSION + " · liste des enfants : Firebase (partagée entre appareils) · résultats : sur cet appareil.</p>";
+      "<div id=\"hubc-compte\"></div><p class=\"hubc-note\">Version hub-commun " + VERSION + " · enfants et résultats : Firebase (partagés entre appareils) + copie sur cet appareil.</p>";
     brancherOnglets();
     $("hubc-ok").onclick = function () {
       var a = $("hubc-c1").value, b = $("hubc-c2").value;
@@ -254,7 +264,7 @@
     if ($("hubc-eff")) {
       $("hubc-eff").onclick = function () {
         var b = this;
-        if (b.getAttribute("data-c") === "1") { clearTimeout(minuteur); Hist.effacer(); filtre = { outil: "", joueur: "" }; vueHistorique(); return; }
+        if (b.getAttribute("data-c") === "1") { clearTimeout(minuteur); Hist.effacer(); effacerEnLigne(); filtre = { outil: "", joueur: "" }; vueHistorique(); return; }
         b.setAttribute("data-c", "1"); b.textContent = "⚠️ Confirmer : effacer définitivement";
         minuteur = setTimeout(function () { if ($("hubc-eff")) { $("hubc-eff").removeAttribute("data-c"); $("hubc-eff").textContent = "🧹 Effacer l'historique"; } }, 5000);
       };
@@ -568,8 +578,8 @@
       };
       var stop = auth.onAuthStateChanged(function (u) {
         stop();
-        if (u) ecouterJoueurs();
-        else auth.signInAnonymously().then(ecouterJoueurs).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : connexion impossible", e); });
+        if (u) { ecouterJoueurs(); ecouterResultats(); envoyerResultats(); }
+        else auth.signInAnonymously().then(function () { ecouterJoueurs(); envoyerResultats(); }).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : connexion impossible", e); });
       });
     }).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur", e); });
   }
@@ -721,7 +731,7 @@
   function vueResume() {
     var cfg = cfgJoueurs(), cat = catalogue(), semaine = Date.now() - 7 * 86400000;
     var l = Hist.lister().filter(function (e) { return e.date >= semaine; });
-    var h = "<div class=\"hubc-carte\"><h3>Cette semaine (sur cet appareil)</h3>";
+    var h = "<div class=\"hubc-carte\"><h3>Cette semaine " + (estParentFb() ? "(tous les appareils)" : "(sur cet appareil — connecte-toi pour tout voir)") + "</h3>";
     var noms = cfg.joueurs.map(function (j) { return j.nom; });
     l.forEach(function (e) { var n = e.joueur || "joueur"; if (noms.indexOf(n) < 0) noms.push(n); });
     if (!noms.length) h += "<p class=\"hubc-note\">Aucun enfant ni résultat pour l’instant.</p>";
@@ -747,13 +757,45 @@
     corps.innerHTML = h;
   }
 
+  /* ---------- résultats dans Firebase (v1.5) ---------- */
+  var desabResultats = null, envoiEnCours = false;
+  function nettoyer(e) { return JSON.parse(JSON.stringify(e)); }   /* Firestore refuse les valeurs undefined */
+  function envoyerResultats() {
+    if (envoiEnCours || !fbDb || !fbAuth || !fbAuth.currentUser) return;
+    var file = lire(K_FILE, []); if (!file.length) return;
+    var loc = lire(K_HIST, []);
+    envoiEnCours = true;
+    var envois = file.map(function (id) {
+      var e = loc.filter(function (x) { return x.id === id; })[0];
+      if (!e) return Promise.resolve(id);
+      return fbDb.collection("resultats").doc(id).set(nettoyer(e)).then(function () { return id; }, function (err) { console.warn("Envoi d'un résultat impossible", err); return null; });
+    });
+    Promise.all(envois).then(function (ok) {
+      var reste = lire(K_FILE, []).filter(function (id) { return ok.indexOf(id) < 0; });
+      ecrire(K_FILE, reste); envoiEnCours = false; majEspace();
+    });
+  }
+  function ecouterResultats() {
+    if (desabResultats) { try { desabResultats(); } catch (e) {} desabResultats = null; }
+    if (!fbDb || !estParentFb()) return;
+    desabResultats = fbDb.collection("resultats").orderBy("date", "desc").limit(MAX).onSnapshot(function (q) {
+      var l = []; q.forEach(function (d) { l.push(d.data()); });
+      ecrire(K_LIGNE, l); majEspace();
+    }, function (e) { console.warn("Lecture des résultats impossible", e); });
+  }
+  function effacerEnLigne() {
+    var l = lire(K_LIGNE, []); ecrire(K_LIGNE, []);
+    if (!fbDb || !estParentFb()) return;
+    l.forEach(function (e) { if (e && e.id) fbDb.collection("resultats").doc(e.id).delete().catch(function (err) { console.warn(err); }); });
+  }
+
   /* compte parent Firebase (dans l'application « hubc ») : nécessaire pour partager la liste des enfants */
   function rendreCompte(zone, apres, compact) {
     if (!zone) return;
     if (location.protocol === "file:") { zone.innerHTML = ""; return; }
     var u = fbAuth && fbAuth.currentUser, rester = !!lire(K_RESTER, false);
     if (estParentFb()) {
-      zone.innerHTML = "<div class=\"hubc-carte\"><h3>Compte parent</h3><p class=\"hubc-ok\">✅ Connecté : les changements sont partagés avec tous les appareils.</p>" +
+      zone.innerHTML = "<div class=\"hubc-carte\"><h3>Compte parent</h3><p class=\"hubc-ok\">✅ Connecté : les changements sont partagés et tu vois les résultats de tous les appareils.</p>" + (Hist.enAttente() ? "<p class=\"hubc-note\">⏳ " + Hist.enAttente() + " résultat(s) de cet appareil en attente d’envoi.</p>" : "") + "" +
         "<label class=\"hubc-case\"><input type=\"checkbox\" id=\"hubc-rester\"" + (rester ? " checked" : "") + "> Rester connecté sur cet appareil (à cocher seulement sur <b>ton</b> téléphone)</label>" +
         "<button class=\"hubc-b sec\" id=\"hubc-deco\">Se déconnecter</button></div>";
       $("hubc-rester").onchange = function () { ecrire(K_RESTER, this.checked); };
@@ -773,7 +815,7 @@
       m.textContent = "Connexion…"; ecrire(K_RESTER, garder);
       var P = window.firebase.auth.Auth.Persistence;
       fbAuth.setPersistence(garder ? P.LOCAL : P.SESSION).then(function () { return fbAuth.signInWithEmailAndPassword(mail, mdp); }).then(function () {
-        ecouterJoueurs(); envoyer(); apres();
+        ecouterJoueurs(); ecouterResultats(); envoyer(); envoyerResultats(); apres();
       }).catch(function (e) {
         var c = e && e.code;
         m.textContent = (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") ? "Email ou mot de passe incorrect." : "Connexion impossible (" + c + ").";
@@ -782,7 +824,9 @@
   }
   function deconnecterParent() {
     if (!fbAuth) return Promise.resolve();
-    return fbAuth.signOut().then(function () { return fbAuth.signInAnonymously(); }).then(function () { ecouterJoueurs(); }).catch(function (e) { console.warn(e); });
+    if (desabResultats) { try { desabResultats(); } catch (e) {} desabResultats = null; }
+    ecrire(K_LIGNE, []);
+    return fbAuth.signOut().then(function () { return fbAuth.signInAnonymously(); }).then(function () { ecouterJoueurs(); envoyerResultats(); }).catch(function (e) { console.warn(e); });
   }
   /* en quittant l'Espace Parent : on ne laisse pas la session parent ouverte, sauf « Rester connecté » */
   function deconnecterParentSiBesoin() { if (estParentFb() && !lire(K_RESTER, false)) deconnecterParent(); }
