@@ -1,4 +1,4 @@
-/* hub-commun.js - VERSION 1.3 (2026-12-05)  [1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
+/* hub-commun.js - VERSION 1.4 (2026-12-05)  [1.4 : Espace Parent plein ecran, onglets en bas (Resume, Enfants, Resultats, Rapport, Reglages), enregistrement automatique ; 1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
    Partage entre tous les outils du hub « Mes jeux pour apprendre » :
    1. barre fixe en HAUT avec le bouton « ← Retour aux jeux » (retour au hub) ;
    2. Mode Parent partage (code) pour les outils qui n'ont pas leur propre Mode Parent ;
@@ -17,8 +17,8 @@
 (function () {
   "use strict";
   if (window.HubCommun) return;
-  var VERSION = "1.3";
-  var K_HIST = "hub:historique", K_CODE = "hub:codeParent", K_SESS = "hub:parentActif", MAX = 500;
+  var VERSION = "1.4";
+  var K_HIST = "hub:historique", K_CODE = "hub:codeParent", K_SESS = "hub:parentActif", K_ONG = "hub:parentOnglet", K_RESTER = "hub:parentResterConnecte", K_CATA = "hub:catalogue", MAX = 500;
   var enIframe = false;
   try { enIframe = window.self !== window.top; } catch (e) { enIframe = true; }
 
@@ -53,7 +53,7 @@
   function emit() { try { document.dispatchEvent(new CustomEvent("hub:parent", { detail: { actif: Parent.actif() } })); } catch (e) {} majCadenas(); }
   var Parent = {
     actif: function () { try { return sessionStorage.getItem(K_SESS) === "1"; } catch (e) { return false; } },
-    ouvrir: function (vue) { construire(); var c = lire(K_CODE, null); if (!c) afficher("creer"); else if (!Parent.actif()) afficher("saisir"); else afficher(vue || "historique"); },
+    ouvrir: function (vue) { construire(); var c = lire(K_CODE, null); if (vue) ecrire(K_ONG, vue); if (!c) afficher("creer"); else if (!Parent.actif()) afficher("saisir"); else afficher(dernier()); },
     verrouiller: function () { try { sessionStorage.removeItem(K_SESS); } catch (e) {} emit(); fermer(); }
   };
   function activer() { try { sessionStorage.setItem(K_SESS, "1"); } catch (e) {} emit(); }
@@ -67,11 +67,35 @@
     ".hubc-btn:active{transform:scale(.97)}.hubc-retour{background:#fff;color:#4B45D6;border-color:#fff}.hubc-cadenas.on{background:#2EAD5B;border-color:#2EAD5B}",
     ".hubc-titre{color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
     "@media (max-width:340px){.hubc-long{display:none}}",
-    ".hubc-fond{position:fixed;inset:0;z-index:2147483600;background:rgba(20,20,40,.6);display:none;align-items:center;justify-content:center;padding:12px;font:16px/1.45 system-ui,'Segoe UI',Arial,sans-serif}",
+    ".hubc-fond{position:fixed;inset:0;z-index:2147483600;background:#F5F6FA;display:none;flex-direction:column;font:16px/1.45 system-ui,'Segoe UI',Arial,sans-serif;color:#1F2340}",
     ".hubc-fond.on{display:flex}",
-    ".hubc-boite{background:#fff;color:#1F2340;border-radius:18px;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:14px 16px 16px;box-shadow:0 10px 40px rgba(0,0,0,.4)}",
-    ".hubc-tete{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:18px}",
-    ".hubc-x{border:none;background:#eef0f7;border-radius:50%;width:38px;height:38px;font-size:18px;cursor:pointer}",
+    ".hubc-tete{flex-shrink:0;display:flex;justify-content:space-between;align-items:center;gap:8px;background:#2E2790;color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;font-size:17px}",
+    ".hubc-tete b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hubc-tete .hubc-actions{display:flex;gap:6px;flex-shrink:0}",
+    ".hubc-x{border:2px solid rgba(255,255,255,.7);background:rgba(255,255,255,.15);color:#fff;border-radius:12px;min-height:38px;padding:0 12px;font:700 14px system-ui;cursor:pointer}",
+    ".hubc-x[hidden]{display:none}",
+    ".hubc-boite{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:14px 14px 24px}",
+    ".hubc-boite>div{max-width:680px;margin:0 auto}",
+    ".hubc-nav{flex-shrink:0;display:flex;background:#fff;border-top:1px solid #E4E6EE;padding-bottom:env(safe-area-inset-bottom,0px)}",
+    ".hubc-nav[hidden]{display:none}",
+    ".hubc-nav button{flex:1;border:none;background:none;font:700 11.5px system-ui;color:#7A8099;padding:7px 2px 9px;cursor:pointer;min-height:56px}",
+    ".hubc-nav button i{display:block;font-style:normal;font-size:21px;line-height:1.2}.hubc-nav button.on{color:#2E2790}",
+    ".hubc-carte{background:#fff;border:1px solid #E4E6EE;border-radius:16px;padding:14px;margin-bottom:12px}",
+    ".hubc-carte h3{margin:0 0 8px;font-size:13px;color:#5B6178;text-transform:uppercase;letter-spacing:.05em}",
+    ".hubc-ligne{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid #F0F1F6;font-size:15px}.hubc-ligne:last-child{border-bottom:none}",
+    ".hubc-enfants{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}",
+    ".hubc-enf{flex:1 1 100px;min-height:46px;border-radius:14px;background:#fff;border:2px solid #DDE0EA;font:800 15px system-ui;color:#1F2340;cursor:pointer;padding:6px 10px}",
+    ".hubc-enf.on{border-color:#4338CA;background:#ECEBFF;color:#2E2790}.hubc-enf.ajout{flex:0 0 auto;color:#4338CA}",
+    ".hubc-jeu{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:#fff;border:1px solid #E4E6EE;border-radius:12px;padding:11px 12px;margin-bottom:6px;font:800 15px system-ui;color:#1F2340;cursor:pointer}",
+    ".hubc-jeu .e{font-size:22px}.hubc-jeu .t{flex:1}",
+    ".hubc-sw{width:46px;height:26px;border-radius:20px;background:#CBD0DC;position:relative;flex-shrink:0;transition:background .15s}",
+    ".hubc-sw::after{content:'';position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .15s}",
+    ".hubc-jeu[aria-checked=true] .hubc-sw{background:#1B7A38}.hubc-jeu[aria-checked=true] .hubc-sw::after{left:23px}",
+    ".hubc-rub{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#7A8099;margin:14px 2px 6px;font-weight:800}",
+    ".hubc-etat{border-radius:12px;padding:9px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px}",
+    ".hubc-etat.ok{background:#E3F7EA;color:#14532D}.hubc-etat.local{background:#FFF4E2;color:#7A4A00}",
+    ".hubc-fiche{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.hubc-boite .hubc-fiche input{margin:0}.hubc-boite .hubc-fiche .hubc-emo{width:64px;text-align:center}.hubc-boite .hubc-fiche .hubc-nom{flex:1;min-width:130px;width:auto}",
+    ".hubc-puces{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px;font-size:13px;color:#5B6178}",
+    ".hubc-puce{min-height:36px;padding:4px 12px;border-radius:20px;border:2px solid #CBD0E6;background:#fff;font:700 13.5px system-ui;color:#5B6178;cursor:pointer}.hubc-puce.on{background:#E3F7EA;border-color:#1B7A38;color:#14532D}",
     ".hubc-onglets{display:flex;gap:6px;margin:6px 0 10px}",
     ".hubc-o{flex:1;border:2px solid #cbd0e6;background:#fff;border-radius:12px;padding:8px;font:700 14px system-ui;cursor:pointer;color:#1F2340}.hubc-o.on{background:#ECEBFF;border-color:#4B45D6;color:#4B45D6}",
     ".hubc-boite input,.hubc-boite select{font:inherit;width:100%;padding:10px;border:2px solid #cbd0e6;border-radius:10px;margin:6px 0;background:#fff;color:#1F2340}",
@@ -95,25 +119,50 @@
     if (fond) return;
     var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
     fond = document.createElement("div"); fond.className = "hubc-fond"; fond.setAttribute("role", "dialog"); fond.setAttribute("aria-modal", "true"); fond.setAttribute("aria-label", "Mode Parent");
-    fond.innerHTML = "<div class=\"hubc-boite\"><div class=\"hubc-tete\"><b>👨‍👩‍👧 Mode Parent</b><button class=\"hubc-x\" id=\"hubc-fermer\" aria-label=\"Fermer\">✕</button></div><div id=\"hubc-corps\"></div></div>";
+    fond.innerHTML = "<div class=\"hubc-tete\"><b id=\"hubc-titre\">👨‍👩‍👧 Espace Parent</b><span class=\"hubc-actions\"><button class=\"hubc-x\" id=\"hubc-verrou\" title=\"Verrouiller l’Espace Parent\" aria-label=\"Verrouiller l’Espace Parent\" hidden>🔒</button><button class=\"hubc-x\" id=\"hubc-fermer\" aria-label=\"Fermer\">✕ Fermer</button></span></div>" +
+      "<div class=\"hubc-boite\"><div id=\"hubc-corps\"></div></div>" +
+      "<nav class=\"hubc-nav\" id=\"hubc-nav\" hidden>" + ONGLETS_P.map(function (o) { return "<button type=\"button\" data-v=\"" + o.v + "\"><i>" + o.i + "</i>" + o.t + "</button>"; }).join("") + "</nav>";
     document.body.appendChild(fond);
     corps = $("hubc-corps");
     $("hubc-fermer").onclick = fermer;
-    fond.addEventListener("click", function (e) { if (e.target === fond) fermer(); });
+    $("hubc-verrou").onclick = function () { Parent.verrouiller(); };
+    Array.prototype.forEach.call(fond.querySelectorAll(".hubc-nav button"), function (b) { b.onclick = function () { afficher(b.getAttribute("data-v")); }; });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") fermer(); });
   }
-  function fermer() { if (fond) fond.classList.remove("on"); }
-  function onglets(v) {
+  var ONGLETS_P = [
+    { v: "resume", i: "🏠", t: "Résumé", titre: "🏠 Résumé de la semaine" },
+    { v: "enfants", i: "👥", t: "Enfants", titre: "👥 Joueurs et jeux" },
+    { v: "historique", i: "📊", t: "Résultats", titre: "📊 Résultats" },
+    { v: "rapport", i: "📋", t: "Rapport", titre: "📋 Rapport pour Claude" },
+    { v: "reglages", i: "⚙️", t: "Réglages", titre: "⚙️ Réglages" }
+  ];
+  function dernier() { var v = lire(K_ONG, "enfants"); return ONGLETS_P.some(function (o) { return o.v === v; }) ? v : "enfants"; }
+  function entete(v) {
+    var o = ONGLETS_P.filter(function (x) { return x.v === v; })[0];
+    $("hubc-titre").textContent = o ? o.titre : (v === "rapport-outil" ? "📋 Rapport pour Claude" : "👨‍👩‍👧 Espace Parent");
+    $("hubc-nav").hidden = !o;
+    $("hubc-verrou").hidden = !o;
+    Array.prototype.forEach.call(fond.querySelectorAll(".hubc-nav button"), function (b) { b.classList.toggle("on", b.getAttribute("data-v") === v); });
+    var bx = fond.querySelector(".hubc-boite"); if (bx) bx.scrollTop = 0;
+  }
+  function fermer() { if (fond) fond.classList.remove("on"); deconnecterParentSiBesoin(); }
+  function ongletsAncien(v) {
     return "<div class=\"hubc-onglets\"><button class=\"hubc-o" + (v === "historique" ? " on" : "") + "\" id=\"hubc-t1\">📊 Historique</button><button class=\"hubc-o" + (v === "rapport" ? " on" : "") + "\" id=\"hubc-t3\">📋 Rapport</button><button class=\"hubc-o" + (v === "reglages" ? " on" : "") + "\" id=\"hubc-t2\">⚙️ Réglages</button></div>";
   }
-  function brancherOnglets() { $("hubc-t1").onclick = function () { afficher("historique"); }; $("hubc-t3").onclick = function () { afficher("rapport"); }; $("hubc-t2").onclick = function () { afficher("reglages"); }; }
+  function onglets() { return ""; }
+  function brancherOnglets() {}
+  function brancherOngletsAncien() { $("hubc-t1").onclick = function () { afficher("historique"); }; $("hubc-t3").onclick = function () { afficher("rapport"); }; $("hubc-t2").onclick = function () { afficher("reglages"); }; }
 
   function afficher(v) {
     construire(); fond.classList.add("on");
-    if (v === "creer") return vueCreer();
-    if (v === "saisir") return vueSaisir();
-    if (v === "oubli") return vueOubli();
-    if (!Parent.actif()) return vueSaisir();
+    if (v === "creer") { entete(v); return vueCreer(); }
+    if (v === "saisir") { entete(v); return vueSaisir(); }
+    if (v === "oubli") { entete(v); return vueOubli(); }
+    if (!Parent.actif()) { entete("saisir"); return vueSaisir(); }
+    if (!ONGLETS_P.some(function (o) { return o.v === v; })) v = "enfants";
+    ecrire(K_ONG, v); entete(v);
+    if (v === "resume") return vueResume();
+    if (v === "enfants") return vueEnfants();
     if (v === "reglages") return vueReglages();
     if (v === "rapport") return vueRapport(sourceHistorique(), { onglets: true });
     return vueHistorique();
@@ -130,7 +179,7 @@
       var a = $("hubc-c1").value, b = $("hubc-c2").value;
       if (a.length < 4) return msg("Le code doit avoir au moins 4 caractères.");
       if (a !== b) return msg("Les deux codes sont différents.");
-      ecrire(K_CODE, { h: hacher(a) }); activer(); afficher("historique");
+      ecrire(K_CODE, { h: hacher(a) }); activer(); afficher(dernier());
     };
   }
   function vueSaisir() {
@@ -141,7 +190,7 @@
       var reste = Math.ceil((bloque - Date.now()) / 1000);
       if (reste > 0) return msg("Trop d'essais : attends " + reste + " secondes.");
       var c = lire(K_CODE, null);
-      if (c && hacher($("hubc-c1").value) === c.h) { erreurs = 0; activer(); afficher("historique"); return; }
+      if (c && hacher($("hubc-c1").value) === c.h) { erreurs = 0; activer(); afficher(dernier()); return; }
       erreurs++;
       if (erreurs >= 3) { erreurs = 0; bloque = Date.now() + 30000; msg("3 erreurs : attends 30 secondes."); } else msg("Code incorrect.");
     };
@@ -156,11 +205,11 @@
     $("hubc-non").onclick = function () { vueSaisir(); };
   }
   function vueReglages() {
-    corps.innerHTML = onglets("reglages") + "<p><b>Changer le code parent</b></p>" +
+    corps.innerHTML = "<div class=\"hubc-carte\"><h3>Code parent</h3>" +
       "<input id=\"hubc-c1\" type=\"password\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"Nouveau code\">" +
       "<input id=\"hubc-c2\" type=\"password\" inputmode=\"numeric\" autocomplete=\"off\" placeholder=\"Répète le nouveau code\">" +
-      "<div class=\"hubc-msg\" id=\"hubc-msg\"></div><button class=\"hubc-b\" id=\"hubc-ok\">Enregistrer</button>" +
-      "<hr><button class=\"hubc-b sec\" id=\"hubc-verr\">🔓 Quitter le Mode Parent</button><p class=\"hubc-note\">Version hub-commun " + VERSION + " · données stockées uniquement sur cet appareil.</p>";
+      "<div class=\"hubc-msg\" id=\"hubc-msg\"></div><button class=\"hubc-b\" id=\"hubc-ok\">Changer le code</button></div>" +
+      "<div id=\"hubc-compte\"></div><p class=\"hubc-note\">Version hub-commun " + VERSION + " · liste des enfants : Firebase (partagée entre appareils) · résultats : sur cet appareil.</p>";
     brancherOnglets();
     $("hubc-ok").onclick = function () {
       var a = $("hubc-c1").value, b = $("hubc-c2").value;
@@ -168,7 +217,7 @@
       if (a !== b) return msg("Les deux codes sont différents.");
       ecrire(K_CODE, { h: hacher(a) }); $("hubc-c1").value = ""; $("hubc-c2").value = ""; msg(""); corps.querySelector(".hubc-msg").style.color = "#1b7a3d"; msg("✅ Code modifié.");
     };
-    $("hubc-verr").onclick = function () { Parent.verrouiller(); };
+    rendreCompte($("hubc-compte"), function () { vueReglages(); });
   }
   function statut(c) { var p = c.n ? c.ok / c.n : 0; return p >= 0.75 ? "✅" : (p >= 0.5 ? "🟡" : "🌱"); }
   function vueHistorique() {
@@ -198,7 +247,6 @@
       });
       h += "</table></div><button class=\"hubc-b danger\" id=\"hubc-eff\">🧹 Effacer l'historique</button>";
     }
-    h += "<button class=\"hubc-b sec\" id=\"hubc-verr\">🔓 Quitter le Mode Parent</button>";
     corps.innerHTML = h;
     brancherOnglets();
     if ($("hubc-fo")) { $("hubc-fo").onchange = function () { filtre.outil = this.value; vueHistorique(); }; $("hubc-fj").onchange = function () { filtre.joueur = this.value; vueHistorique(); }; }
@@ -211,7 +259,6 @@
         minuteur = setTimeout(function () { if ($("hubc-eff")) { $("hubc-eff").removeAttribute("data-c"); $("hubc-eff").textContent = "🧹 Effacer l'historique"; } }, 5000);
       };
     }
-    $("hubc-verr").onclick = function () { Parent.verrouiller(); };
   }
 
   /* ---------- RAPPORT pour analyse ---------- */
@@ -374,7 +421,7 @@
   }
   var Rapport = {
     /* donnees = { outil:{id,titre,version}, passages:[{date(ms),joueur,score,total,dureeSec,competences,questions:[...]}] } */
-    ouvrir: function (donnees) { construire(); fond.classList.add("on"); vueRapport([{ id: donnees.outil.id, titre: donnees.outil.titre, version: donnees.outil.version, passages: donnees.passages || [] }], { modal: true }); },
+    ouvrir: function (donnees) { construire(); fond.classList.add("on"); entete("rapport-outil"); vueRapport([{ id: donnees.outil.id, titre: donnees.outil.titre, version: donnees.outil.version, passages: donnees.passages || [] }], { modal: true }); },
     construire: construireRapport,
     version: SCHEMA_V
   };
@@ -414,7 +461,7 @@
     }
     if (!propre) {
       cadenas = document.createElement("button"); cadenas.type = "button"; cadenas.setAttribute("aria-label", "Mode Parent");
-      cadenas.onclick = function () { Parent.ouvrir("historique"); };
+      cadenas.onclick = function () { Parent.ouvrir(); };
       bar.appendChild(cadenas); majCadenas();
     } else if (!estHub) {
       var vide = document.createElement("span"); bar.appendChild(vide);
@@ -448,7 +495,7 @@
     messagingSenderId: "869707235327",
     appId: "1:869707235327:web:cc122791ba8727687a71ca"
   };
-  var fbEtat = "local", abonnes = [];
+  var fbEtat = "local", abonnes = [], fbAuth = null, fbDb = null, desabonner = null;
   function cfgJoueurs() {
     var c = lire(K_CFG, null) || {};
     return {
@@ -506,24 +553,239 @@
       for (var i = 0; i < fb.apps.length; i++) if (fb.apps[i].name === "hubc") app = fb.apps[i];
       if (!app) app = fb.initializeApp(FB_CONFIG, "hubc");
       var auth = app.auth(), db = app.firestore();
-      var ecouter = function () {
-        db.collection("hub").doc("joueurs").onSnapshot(function (doc) {
+      fbAuth = auth; fbDb = db;
+      ecouterJoueurs = function () {
+        if (desabonner) { try { desabonner(); } catch (e) {} }
+        desabonner = db.collection("hub").doc("joueurs").onSnapshot(function (doc) {
           fbEtat = "en-ligne";
           if (!doc.exists) return;
           var d = doc.data() || {}, local = cfgJoueurs();
           if (local.nonSync && local.maj >= (Number(d.maj) || 0)) return;   /* reglage local plus recent, pas encore envoye */
           var avant = JSON.stringify(lire(K_CFG, null));
           var nouv = { joueurs: d.joueurs || [], attributions: d.attributions || [], maj: Number(d.maj) || 0 };
-          if (JSON.stringify(nouv) !== avant) { ecrire(K_CFG, nouv); prevenir(); }
-        }, function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : lecture hub/joueurs impossible", e); });
+          if (JSON.stringify(nouv) !== avant) { ecrire(K_CFG, nouv); prevenir(); majEspace(); }
+        }, function (e) { fbEtat = (e && e.code === "permission-denied") ? "refus" : "hors-ligne"; console.warn("HubJoueur : lecture hub/joueurs impossible", e); majEspace(); });
       };
       var stop = auth.onAuthStateChanged(function (u) {
         stop();
-        if (u) ecouter();
-        else auth.signInAnonymously().then(ecouter).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : connexion impossible", e); });
+        if (u) ecouterJoueurs();
+        else auth.signInAnonymously().then(ecouterJoueurs).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : connexion impossible", e); });
       });
     }).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur", e); });
   }
+
+
+  /* ---------- Espace Parent : Résumé, Enfants (enregistrement automatique), compte parent (v1.4) ---------- */
+  var ecouterJoueurs = function () {};
+  var enfantSel = null, minuteurEnvoi = null, dernierEnvoi = "", confirmSuppr = null;
+  function estParentFb() { var u = fbAuth && fbAuth.currentUser; return !!(u && !u.isAnonymous); }
+  function catalogue() {
+    var c = lire(K_CATA, null);
+    return (c && Array.isArray(c.tools)) ? c : null;
+  }
+  function majEspace() {
+    if (!fond || !fond.classList.contains("on") || !Parent.actif()) return;
+    var v = lire(K_ONG, "");
+    if (v === "enfants" && !document.activeElement.closest(".hubc-fiche")) vueEnfants();
+    if (v === "resume") vueResume();
+  }
+  function texteEtat() {
+    if (location.protocol === "file:") return { c: "local", t: "⚪ Fichier ouvert sur l’appareil : les réglages restent sur cet appareil." };
+    if (cfgJoueurs().nonSync) {
+      if (!estParentFb()) return { c: "local", t: "💾 Enregistré sur cet appareil. Connecte-toi (bouton ci-dessous) pour le partager avec tous les appareils." };
+      return { c: "local", t: "⏳ Envoi vers tous les appareils…" };
+    }
+    if (fbEtat === "refus") return { c: "local", t: "🟠 Firebase refuse l’accès : la règle « hub » manque dans Firestore." };
+    if (fbEtat === "hors-ligne") return { c: "local", t: "🔴 Hors connexion : les changements restent sur cet appareil." };
+    return { c: "ok", t: "✅ Enregistré automatiquement pour tous les appareils." };
+  }
+  /* enregistre tout de suite sur l'appareil, puis envoie à Firebase (si compte parent connecté) */
+  function sauver(cfg) {
+    cfg.maj = Date.now(); cfg.nonSync = true;
+    ecrire(K_CFG, cfg); prevenir();
+    clearTimeout(minuteurEnvoi);
+    minuteurEnvoi = setTimeout(envoyer, 700);
+  }
+  function envoyer() {
+    var cfg = cfgJoueurs();
+    if (!cfg.nonSync || !fbDb || !estParentFb()) { majEtatEnfants(); return; }
+    var aEcrire = { joueurs: cfg.joueurs, attributions: cfg.attributions, maj: cfg.maj };
+    fbDb.collection("hub").doc("joueurs").set(aEcrire).then(function () {
+      var c2 = cfgJoueurs();
+      if (c2.maj === aEcrire.maj) { ecrire(K_CFG, aEcrire); }
+      majEtatEnfants();
+    }).catch(function (e) {
+      console.warn("Écriture hub/joueurs impossible", e);
+      if (e && e.code === "permission-denied") fbEtat = "refus";
+      majEtatEnfants();
+    });
+  }
+  function majEtatEnfants() { var z = $("hubc-etat"); if (!z) return; var e = texteEtat(); z.className = "hubc-etat " + e.c; z.textContent = e.t; var cx = $("hubc-cx-enf"); if (cx) cx.hidden = estParentFb() || location.protocol === "file:"; }
+  function aLeJeu(cfg, href, id) {
+    var a = cfg.attributions.filter(function (x) { return x.href === href; })[0];
+    return !a || a.joueurs.indexOf(id) >= 0;
+  }
+  var THEMES = [{ id: "classique", nom: "Classique" }, { id: "manga", nom: "Manga" }, { id: "foot", nom: "Football" }];
+
+  function vueEnfants() {
+    var cfg = cfgJoueurs(), cat = catalogue();
+    if (!cfg.joueurs.some(function (j) { return j.id === enfantSel; })) {
+      var act = Joueur.actif(); enfantSel = act ? act.id : (cfg.joueurs[0] ? cfg.joueurs[0].id : null);
+    }
+    var j = cfg.joueurs.filter(function (x) { return x.id === enfantSel; })[0];
+    var h = "<div class=\"hubc-etat\" id=\"hubc-etat\"></div><div id=\"hubc-cx-enf\" hidden></div>";
+    h += "<div class=\"hubc-enfants\">";
+    cfg.joueurs.forEach(function (x) { h += "<button type=\"button\" class=\"hubc-enf" + (x.id === enfantSel ? " on" : "") + "\" data-enf=\"" + esc(x.id) + "\">" + esc((x.emoji || "🙂") + " " + x.nom) + "</button>"; });
+    h += "<button type=\"button\" class=\"hubc-enf ajout\" id=\"hubc-ajout\">➕ Ajouter</button></div>";
+    if (!j) {
+      h += "<p class=\"hubc-note\">Aucun enfant pour l’instant : tout le monde voit tous les jeux. Touche « ➕ Ajouter » pour créer le premier.</p>";
+    } else {
+      h += "<div class=\"hubc-carte\"><div class=\"hubc-fiche\"><input class=\"hubc-emo\" id=\"hubc-emo\" maxlength=\"4\" aria-label=\"Emoji\" value=\"" + esc(j.emoji || "🙂") + "\">" +
+        "<input class=\"hubc-nom\" id=\"hubc-nom\" maxlength=\"20\" aria-label=\"Prénom\" value=\"" + esc(j.nom) + "\"></div>" +
+        "<div class=\"hubc-puces\">Couleur de sa page :" + THEMES.map(function (t) {
+          var on = (j.theme || "classique") === t.id;
+          return "<button type=\"button\" class=\"hubc-puce" + (on ? " on" : "") + "\" data-theme=\"" + t.id + "\">" + (on ? "✅ " : "") + t.nom + "</button>";
+        }).join("") + "</div><div class=\"hubc-msg\" id=\"hubc-msg\"></div></div>";
+      if (!cat) {
+        h += "<p class=\"hubc-note\">Ouvre une fois l’accueil du hub sur cet appareil pour afficher la liste des jeux ici.</p>";
+      } else {
+        var tools = cat.tools.filter(function (t) { return t.esp === "e"; }), n = 0;
+        tools.forEach(function (t) { if (aLeJeu(cfg, t.href, j.id)) n++; });
+        h += "<p class=\"hubc-note\" style=\"text-align:right;color:#1B7A38;font-weight:800;margin:0 2px 4px\">" + n + " jeu" + (n > 1 ? "x" : "") + " sur " + tools.length + " pour " + esc(j.nom) + "</p>";
+        (cat.onglets || [{ id: "*", titre: "Jeux" }]).forEach(function (o) {
+          var jeux = tools.filter(function (t) { return o.id === "*" || (cat.ongletDe && cat.ongletDe[t.sec] ? cat.ongletDe[t.sec] : "m") === o.id; });
+          if (!jeux.length) return;
+          h += "<div class=\"hubc-rub\">" + esc(o.titre) + "</div>";
+          jeux.forEach(function (t) {
+            var on = aLeJeu(cfg, t.href, j.id);
+            h += "<button type=\"button\" class=\"hubc-jeu\" role=\"switch\" aria-checked=\"" + on + "\" data-href=\"" + esc(t.href) + "\"><span class=\"e\" aria-hidden=\"true\">" + esc(t.emoji) + "</span><span class=\"t\">" + esc(t.titre) + "</span><span class=\"hubc-sw\"></span></button>";
+          });
+        });
+      }
+      h += "<button class=\"hubc-b danger\" id=\"hubc-suppr\" style=\"margin-top:16px\">🗑️ Supprimer " + esc(j.nom) + "</button>";
+    }
+    corps.innerHTML = h;
+    majEtatEnfants();
+    var zcx = $("hubc-cx-enf");
+    if (zcx && !estParentFb() && location.protocol !== "file:") rendreCompte(zcx, vueEnfants, true);
+    Array.prototype.forEach.call(corps.querySelectorAll("[data-enf]"), function (b) { b.onclick = function () { enfantSel = b.getAttribute("data-enf"); confirmSuppr = null; vueEnfants(); }; });
+    $("hubc-ajout").onclick = function () {
+      var c = cfgJoueurs(), k = c.joueurs.length + 1, nom = "Enfant " + k;
+      while (c.joueurs.some(function (x) { return x.nom.toLowerCase() === nom.toLowerCase(); })) { k++; nom = "Enfant " + k; }
+      var nv = { id: "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: nom, emoji: "🙂", theme: "classique" };
+      c.joueurs.push(nv);
+      c.attributions.forEach(function (a) { if (a.joueurs.indexOf(nv.id) < 0) a.joueurs.push(nv.id); });   /* il reçoit tous les jeux */
+      enfantSel = nv.id; sauver(c); vueEnfants();
+      var ch = $("hubc-nom"); if (ch) { ch.focus(); ch.select(); }
+    };
+    if (!j) return;
+    var majFiche = function () {
+      var c = cfgJoueurs(), x = c.joueurs.filter(function (y) { return y.id === j.id; })[0]; if (!x) return;
+      var nom = $("hubc-nom").value.trim(), emo = $("hubc-emo").value.trim() || "🙂";
+      if (!nom) { msg("Le prénom ne peut pas être vide."); return; }
+      if (c.joueurs.some(function (y) { return y.id !== x.id && y.nom.toLowerCase() === nom.toLowerCase(); })) { msg("Un autre enfant s’appelle déjà « " + nom + " »."); return; }
+      msg("");
+      if (x.nom === nom && x.emoji === emo) return;
+      x.nom = nom; x.emoji = emo; sauver(c);
+      var b = corps.querySelector(".hubc-enf.on"); if (b) b.textContent = emo + " " + nom;
+    };
+    $("hubc-nom").onchange = majFiche; $("hubc-emo").onchange = majFiche;
+    $("hubc-nom").onkeydown = function (e) { if (e.key === "Enter") this.blur(); };
+    Array.prototype.forEach.call(corps.querySelectorAll("[data-theme]"), function (b) {
+      b.onclick = function () { var c = cfgJoueurs(); c.joueurs.forEach(function (y) { if (y.id === j.id) y.theme = b.getAttribute("data-theme"); }); sauver(c); vueEnfants(); };
+    });
+    Array.prototype.forEach.call(corps.querySelectorAll(".hubc-jeu"), function (b) {
+      b.onclick = function () {
+        var c = cfgJoueurs(), href = b.getAttribute("data-href");
+        var a = c.attributions.filter(function (x) { return x.href === href; })[0];
+        if (!a) { a = { href: href, joueurs: c.joueurs.map(function (y) { return y.id; }) }; c.attributions.push(a); }   /* 1er réglage : on part de « tous » */
+        var k = a.joueurs.indexOf(j.id); if (k >= 0) a.joueurs.splice(k, 1); else a.joueurs.push(j.id);
+        sauver(c);
+        var on = a.joueurs.indexOf(j.id) >= 0; b.setAttribute("aria-checked", on ? "true" : "false");
+        var cat2 = catalogue(), n = 0, tot = 0;
+        if (cat2) cat2.tools.forEach(function (t) { if (t.esp === "e") { tot++; if (aLeJeu(c, t.href, j.id)) n++; } });
+        var p = corps.querySelector(".hubc-note[style]"); if (p) p.textContent = n + " jeu" + (n > 1 ? "x" : "") + " sur " + tot + " pour " + j.nom;
+      };
+    });
+    $("hubc-suppr").onclick = function () {
+      if (confirmSuppr !== j.id) { confirmSuppr = j.id; this.textContent = "⚠️ Confirmer : supprimer " + j.nom; return; }
+      confirmSuppr = null;
+      var c = cfgJoueurs();
+      c.joueurs = c.joueurs.filter(function (y) { return y.id !== j.id; });
+      c.attributions.forEach(function (a) { a.joueurs = a.joueurs.filter(function (x) { return x !== j.id; }); });
+      if (lire(K_ACTIF, null) === j.id) ecrire(K_ACTIF, null);
+      enfantSel = null; sauver(c); vueEnfants();
+    };
+  }
+
+  function vueResume() {
+    var cfg = cfgJoueurs(), cat = catalogue(), semaine = Date.now() - 7 * 86400000;
+    var l = Hist.lister().filter(function (e) { return e.date >= semaine; });
+    var h = "<div class=\"hubc-carte\"><h3>Cette semaine (sur cet appareil)</h3>";
+    var noms = cfg.joueurs.map(function (j) { return j.nom; });
+    l.forEach(function (e) { var n = e.joueur || "joueur"; if (noms.indexOf(n) < 0) noms.push(n); });
+    if (!noms.length) h += "<p class=\"hubc-note\">Aucun enfant ni résultat pour l’instant.</p>";
+    noms.forEach(function (n) {
+      var le = l.filter(function (e) { return (e.joueur || "joueur") === n; }), s = 0, k = 0;
+      le.forEach(function (e) { if (e.total) { s += e.score / e.total; k++; } });
+      var j = cfg.joueurs.filter(function (x) { return x.nom === n; })[0];
+      h += "<div class=\"hubc-ligne\"><span>" + esc((j && j.emoji ? j.emoji + " " : "") + n) + "</span><b style=\"color:" + (!k ? "#7A8099" : (s / k >= 0.75 ? "#1B7A38" : "#B45309")) + "\">" +
+        (le.length ? le.length + " partie" + (le.length > 1 ? "s" : "") + (k ? " · " + Math.round(100 * s / k) + " %" : "") : "aucune partie") + "</b></span></div>";
+    });
+    h += "</div>";
+    var comp = {};
+    l.forEach(function (e) { (e.competences || []).forEach(function (c) { var key = (e.joueur || "joueur") + " · " + c.label; comp[key] = comp[key] || { ok: 0, n: 0 }; comp[key].ok += c.ok; comp[key].n += c.n; }); });
+    var faibles = Object.keys(comp).filter(function (k) { return comp[k].n >= 2 && comp[k].ok / comp[k].n < 0.75; }).sort(function (a, b) { return comp[a].ok / comp[a].n - comp[b].ok / comp[b].n; }).slice(0, 4);
+    h += "<div class=\"hubc-carte\"><h3>À revoir en priorité</h3>" + (faibles.length ? faibles.map(function (k) { return "<div class=\"hubc-ligne\"><span>" + esc(k) + "</span><b style=\"color:#B45309\">" + Math.round(100 * comp[k].ok / comp[k].n) + " %</b></div>"; }).join("") : "<p class=\"hubc-note\">Rien de particulier cette semaine. 🌟</p>") + "</div>";
+    if (cat && cfg.joueurs.length) {
+      var tools = cat.tools.filter(function (t) { return t.esp === "e"; });
+      h += "<div class=\"hubc-carte\"><h3>Jeux de chacun</h3>" + cfg.joueurs.map(function (j) {
+        var n = tools.filter(function (t) { return aLeJeu(cfg, t.href, j.id); }).length;
+        return "<div class=\"hubc-ligne\"><span>" + esc((j.emoji || "🙂") + " " + j.nom) + "</span><b>" + n + " / " + tools.length + "</b></div>";
+      }).join("") + "</div>";
+    }
+    corps.innerHTML = h;
+  }
+
+  /* compte parent Firebase (dans l'application « hubc ») : nécessaire pour partager la liste des enfants */
+  function rendreCompte(zone, apres, compact) {
+    if (!zone) return;
+    if (location.protocol === "file:") { zone.innerHTML = ""; return; }
+    var u = fbAuth && fbAuth.currentUser, rester = !!lire(K_RESTER, false);
+    if (estParentFb()) {
+      zone.innerHTML = "<div class=\"hubc-carte\"><h3>Compte parent</h3><p class=\"hubc-ok\">✅ Connecté : les changements sont partagés avec tous les appareils.</p>" +
+        "<label class=\"hubc-case\"><input type=\"checkbox\" id=\"hubc-rester\"" + (rester ? " checked" : "") + "> Rester connecté sur cet appareil (à cocher seulement sur <b>ton</b> téléphone)</label>" +
+        "<button class=\"hubc-b sec\" id=\"hubc-deco\">Se déconnecter</button></div>";
+      $("hubc-rester").onchange = function () { ecrire(K_RESTER, this.checked); };
+      $("hubc-deco").onclick = function () { deconnecterParent().then(apres); };
+      return;
+    }
+    zone.innerHTML = "<div class=\"hubc-carte\"><h3>Compte parent</h3>" + (compact ? "" : "<p class=\"hubc-note\">Pour partager la liste des enfants avec tous les appareils.</p>") +
+      "<input type=\"email\" id=\"hubc-mail\" placeholder=\"parent@exemple.fr\" autocomplete=\"username\">" +
+      "<input type=\"password\" id=\"hubc-mdp\" placeholder=\"Mot de passe\" autocomplete=\"current-password\">" +
+      "<label class=\"hubc-case\"><input type=\"checkbox\" id=\"hubc-rester\"" + (rester ? " checked" : "") + "> Rester connecté sur cet appareil (seulement sur <b>ton</b> téléphone)</label>" +
+      "<div class=\"hubc-msg\" id=\"hubc-cxmsg\"></div><button class=\"hubc-b\" id=\"hubc-cx\">Se connecter</button></div>";
+    if (!fbAuth) { $("hubc-cxmsg").textContent = "Connexion à Firebase en cours… réessaie dans quelques secondes."; }
+    $("hubc-cx").onclick = function () {
+      var m = $("hubc-cxmsg"), mail = $("hubc-mail").value.trim(), mdp = $("hubc-mdp").value, garder = $("hubc-rester").checked;
+      if (!fbAuth) { m.textContent = "Firebase n’est pas encore prêt : réessaie dans quelques secondes."; return; }
+      if (!mail || !mdp) { m.textContent = "Renseigne l’email et le mot de passe du compte parent."; return; }
+      m.textContent = "Connexion…"; ecrire(K_RESTER, garder);
+      var P = window.firebase.auth.Auth.Persistence;
+      fbAuth.setPersistence(garder ? P.LOCAL : P.SESSION).then(function () { return fbAuth.signInWithEmailAndPassword(mail, mdp); }).then(function () {
+        ecouterJoueurs(); envoyer(); apres();
+      }).catch(function (e) {
+        var c = e && e.code;
+        m.textContent = (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") ? "Email ou mot de passe incorrect." : "Connexion impossible (" + c + ").";
+      });
+    };
+  }
+  function deconnecterParent() {
+    if (!fbAuth) return Promise.resolve();
+    return fbAuth.signOut().then(function () { return fbAuth.signInAnonymously(); }).then(function () { ecouterJoueurs(); }).catch(function (e) { console.warn(e); });
+  }
+  /* en quittant l'Espace Parent : on ne laisse pas la session parent ouverte, sauf « Rester connecté » */
+  function deconnecterParentSiBesoin() { if (estParentFb() && !lire(K_RESTER, false)) deconnecterParent(); }
 
   window.HubJoueur = Joueur;
   window.HubHistorique = Hist;

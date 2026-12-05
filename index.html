@@ -6,6 +6,10 @@
   HISTORIQUE DES VERSIONS
   | Version | Date       | Modifications                                                                  |
   |---------|------------|--------------------------------------------------------------------------------|
+  | 5.1     | 2026-12-05 | Espace Parent plein écran (maquette B) géré par hub-commun.js v1.4 : onglets   |
+  |         |            | en bas, enregistrement automatique. L'accueil n'a plus ni résumé parent, ni     |
+  |         |            | fenêtre « Joueurs et jeux », ni connexion Firebase propre : il lit la liste      |
+  |         |            | centralisée (HubJoueur) et publie le catalogue des jeux (hub:catalogue).        |
   | 5.0     | 2026-12-05 | Refonte visuelle (maquette B validée) : tuiles icône + nom, 3 onglets          |
   |         |            | (M'entraîner, Leçons, Ma journée), une couleur douce par onglet ; en-tête       |
   |         |            | simplifié, thèmes Manga/Football limités à l'en-tête. « Joueurs et jeux » :    |
@@ -111,50 +115,6 @@
   .choix-joueur .avatar{font-size:48px; line-height:1;}
   .choix-joueur:active{transform:scale(.97);}
 
-  /* ---------- Résumé parent (Mode Parent déverrouillé) ---------- */
-  .parent{background:#fff; border:2px solid var(--accent); border-radius:18px; padding:14px 16px; margin:0 0 18px;}
-  .parent h2{margin:0 0 6px; font-size:17px;}
-  .parent p{margin:4px 0; font-size:14.5px; line-height:1.45;}
-  .parent .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
-  .bouton{font-family:inherit; font-size:15px; font-weight:800; cursor:pointer; min-height:44px; background:var(--accent); color:#fff; border:none; border-radius:14px; padding:10px 16px;}
-  .bouton.clair{background:#fff; color:var(--accent); border:2px solid var(--accent);}
-  .bouton.rouge{background:#fff; color:#B91C1C; border:2px solid #B91C1C;}
-  .bouton.petit{min-height:36px; padding:6px 12px; font-size:13.5px;}
-
-  /* ---------- Fenêtre « Joueurs et jeux » (Mode Parent) ---------- */
-  .pj-fond{position:fixed; inset:0; z-index:2147483000; background:rgba(20,22,40,.6); display:flex; align-items:flex-start; justify-content:center; padding:14px; overflow-y:auto;}
-  .pj-boite{background:#F5F6FA; border-radius:20px; max-width:620px; width:100%; padding:16px; box-shadow:0 10px 40px rgba(0,0,0,.3); margin:auto 0;}
-  .pj-boite h2{margin:0 0 4px; font-size:20px;}
-  .pj-aide{font-size:13.5px; color:var(--doux); margin:4px 0 10px; line-height:1.4;}
-  .pj-enfants{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
-  .pj-enfant{font-family:inherit; cursor:pointer; flex:1 1 110px; min-height:46px; padding:8px 12px; border-radius:14px; background:#fff; border:2px solid #DDE0EA; font-weight:800; font-size:15px; color:var(--texte);}
-  .pj-enfant.on{border-color:var(--accent); background:var(--accent-c); color:#2E2790;}
-  .pj-enfant.ajout{flex:0 0 auto; color:var(--accent);}
-  .pj-fiche{background:#fff; border-radius:14px; padding:12px; border:1px solid #E4E6EE; margin-bottom:10px;}
-  .pj-ligne{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
-  .pj-ligne input{font-family:inherit; font-size:16px; padding:9px 10px; border:2px solid #CBD0E6; border-radius:12px; background:#fff; color:var(--texte);}
-  .pj-ligne .pj-emoji{width:62px; text-align:center;}
-  .pj-ligne .pj-nom{flex:1; min-width:130px;}
-  .pj-themes{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; font-size:13px; color:var(--doux);}
-  .pj-puce{font-family:inherit; cursor:pointer; min-height:36px; padding:5px 12px; border-radius:20px; border:2px solid #CBD0E6; background:#fff; font-weight:700; font-size:13.5px; color:var(--doux);}
-  .pj-puce.on{background:#E3F7EA; border-color:#1B7A38; color:#14532D;}
-  .pj-compte{font-size:13px; color:#1B7A38; font-weight:800; text-align:right; margin:4px 2px 0;}
-  .pj-rub{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#7A8099; margin:14px 2px 6px; font-weight:800;}
-  .pj-jeu{display:flex; align-items:center; gap:10px; width:100%; font-family:inherit; cursor:pointer; text-align:left; background:#fff; border-radius:12px; padding:11px 12px; margin-bottom:6px; border:1px solid #E4E6EE; color:var(--texte);}
-  .pj-jeu .e{font-size:22px; flex-shrink:0;} .pj-jeu .t{flex:1; font-size:15px; font-weight:800;}
-  .pj-sw{width:46px; height:26px; border-radius:20px; background:#CBD0DC; position:relative; flex-shrink:0; transition:background .15s;}
-  .pj-sw::after{content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .15s;}
-  .pj-jeu[aria-checked="true"] .pj-sw{background:#1B7A38;} .pj-jeu[aria-checked="true"] .pj-sw::after{left:23px;}
-  .pj-statut{font-size:13.5px; font-weight:700; margin:12px 0 0;}
-  .pj-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
-  .pj-actions .bouton{flex:1;}
-  .pj-connexion{background:#fff; border-radius:14px; padding:12px; margin-top:12px;}
-  .pj-connexion input{width:100%; font-family:inherit; font-size:16px; padding:10px; border:2px solid #CBD0E6; border-radius:12px; margin:4px 0;}
-  .pj-mdp{position:relative;} .pj-mdp input{padding-right:46px;}
-  .pj-oeil{position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; font-size:20px; cursor:pointer; padding:4px;}
-  .pj-erreur{color:#B91C1C; font-weight:800; font-size:14px; min-height:18px; margin-top:6px;}
-  #toast-hub{display:none; position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:2147483600; background:#1F2340; color:#fff; font-weight:800; padding:12px 20px; border-radius:14px; max-width:90%; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,.3);}
-
   /* ---------- Thèmes par enfant : seulement l'en-tête et l'onglet actif ---------- */
   body[data-theme="manga"] .bandeau{color:#fff; padding:18px 12px; border:3px solid #111;
     background:radial-gradient(circle, rgba(255,255,255,.18) 1.2px, transparent 1.5px) 0 0/7px 7px, linear-gradient(135deg,#13235B,#2A3C8F);}
@@ -183,8 +143,6 @@
   <main id="contenu">
     <noscript><p class="aucun-jeu">⚠️ Pour afficher les jeux, il faut activer JavaScript dans le navigateur.</p></noscript>
 
-    <section class="parent" id="zone-parent" aria-label="Résumé pour le parent" hidden></section>
-
     <section class="qui-joue" id="zone-qui-joue" aria-labelledby="t-qui" hidden>
       <h2 id="t-qui">👋 Qui joue aujourd’hui&nbsp;?</h2>
       <div class="choix-joueurs" id="choix-joueurs"></div>
@@ -194,14 +152,8 @@
     <div id="sections-e" role="tabpanel"></div>
   </main>
 
-  <footer>Mes jeux pour apprendre — v5.0 (en ligne)</footer>
+  <footer>Mes jeux pour apprendre — v5.1 (en ligne)</footer>
 </div>
-<div id="toast-hub" role="status" aria-live="polite"></div>
-
-<!-- Firebase (SDK compat, sans bundler) : réglage « Joueurs et jeux » partagé entre appareils -->
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
 <script>
 (function(){
@@ -240,6 +192,7 @@
     { id:"j", titre:"☀️ Ma journée", rubriques:["devoirs","routine"] }
   ];
   var CLE_ONGLET = "hub:onglet";
+  function ongletDe_(secId){ return ongletDe(secId); }
   function ongletDe(secId){
     for(var i = 0; i < ONGLETS.length; i++){ if(ONGLETS[i].rubriques.indexOf(secId) >= 0) return ONGLETS[i].id; }
     return "m";
@@ -363,36 +316,6 @@
     });
   }
 
-  /* ===================== RÉSUMÉ DE LA SEMAINE (Mode Parent déverrouillé) ===================== */
-  function majParent(){
-    var z = $("zone-parent");
-    if(!window.HubParent || !window.HubHistorique || !window.HubParent.actif()){ z.hidden = true; return; }
-    var l = window.HubHistorique.lister().filter(function(e){ return e.date >= Date.now() - 7 * 86400000; });
-    z.innerHTML = ""; z.hidden = false;
-    var h = document.createElement("h2"); h.textContent = "👨‍👩‍👧 Résumé de la semaine"; z.appendChild(h);
-    var p = function(t){ var e = document.createElement("p"); e.textContent = t; z.appendChild(e); };
-    if(!l.length){ p("Aucune évaluation terminée ces 7 derniers jours."); }
-    else {
-      var somme = 0, nb = 0, comp = {};
-      l.forEach(function(e){
-        if(e.total){ somme += e.score / e.total; nb++; }
-        (e.competences || []).forEach(function(c){ comp[c.label] = comp[c.label] || { ok:0, n:0 }; comp[c.label].ok += c.ok; comp[c.label].n += c.n; });
-      });
-      p(pluriel(l.length, "évaluation") + " terminée" + (l.length > 1 ? "s" : "") + (nb ? " · moyenne " + Math.round(100 * somme / nb) + NB + "%" : "") + ".");
-      var faibles = Object.keys(comp).filter(function(k){ return comp[k].n >= 2 && comp[k].ok / comp[k].n < 0.75; })
-        .sort(function(a, b){ return comp[a].ok / comp[a].n - comp[b].ok / comp[b].n; }).slice(0, 2);
-      p(faibles.length ? "À revoir en priorité" + NB + ": " + faibles.map(function(k){ return k + " (" + Math.round(100 * comp[k].ok / comp[k].n) + NB + "%)"; }).join(NB + "; ") + "." : "Aucune compétence en difficulté cette semaine. 🌟");
-    }
-    var act = document.createElement("div"); act.className = "actions";
-    var b3 = document.createElement("button"); b3.type = "button"; b3.className = "bouton"; b3.textContent = "👥 Joueurs et jeux";
-    b3.addEventListener("click", ouvrirPJ);
-    var b1 = document.createElement("button"); b1.type = "button"; b1.className = "bouton clair"; b1.textContent = "📊 Historique";
-    b1.addEventListener("click", function(){ window.HubParent.ouvrir("historique"); });
-    var b2 = document.createElement("button"); b2.type = "button"; b2.className = "bouton clair"; b2.textContent = "📋 Rapport";
-    b2.addEventListener("click", function(){ window.HubParent.ouvrir("rapport"); });
-    act.appendChild(b3); act.appendChild(b1); act.appendChild(b2); z.appendChild(act);
-  }
-
   /* ===================== EN-TÊTE ===================== */
   function majEntete(){
     var j = joueurActif(), h = new Date().getHours();
@@ -415,23 +338,14 @@
 
   /* ===================== JOUEURS ET JEUX DÉDIÉS (v4.0) =====================
      Configuration : { joueurs:[{id, nom, emoji}], attributions:[{href, joueurs:[id…]}], maj }
-     - enregistrée en ligne dans Firebase (projet quizz-multiplication, document hub/joueurs),
-       écriture réservée au compte parent (règle Firestore côté serveur, aucun email dans ce fichier) ;
+     - enregistrée en ligne dans Firebase (projet quizz-multiplication, document hub/joueurs) ;
+       lecture et écriture faites par hub-commun.js (Espace Parent), écriture réservée au compte parent ;
      - copie locale (localStorage) : la page fonctionne aussi hors connexion ;
      - un jeu absent des attributions (jamais réglé, ou ajouté par le robot) est visible par tous ;
      - le joueur choisi est mémorisé sur l'appareil (bouton « Changer de joueur »). */
   var CLE_CONFIG = "hub:configJoueurs";
   var CLE_ACTIF = "hub:joueurActif";
-  var FIREBASE_CONFIG = {
-    apiKey: "AIzaSyAP8dleVoF3ejPe4R4Q5ef8HpY1QQSIwtg",
-    authDomain: "quizz-multiplication.firebaseapp.com",
-    projectId: "quizz-multiplication",
-    storageBucket: "quizz-multiplication.firebasestorage.app",
-    messagingSenderId: "869707235327",
-    appId: "1:869707235327:web:cc122791ba8727687a71ca"
-  };
   var config = normaliser(lire(CLE_CONFIG, null));
-  var db = null, firebaseOK = false, etatSync = "local", desabonnerConfig = null;
 
   function esc(t){ return String(t === null || t === undefined ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function normaliser(c){
@@ -487,248 +401,29 @@
     });
   }
 
-  /* ---------- Firebase : lecture en direct + connexion ---------- */
-  function ecouterConfig(){
-    if(desabonnerConfig){ try{ desabonnerConfig(); }catch(e){} }
-    desabonnerConfig = db.collection("hub").doc("joueurs").onSnapshot(function(doc){
-      etatSync = "en-ligne"; majStatutPJ();
-      if(!doc.exists) return;
-      if(config.nonSync && config.maj >= (Number(doc.data().maj) || 0)) return;   /* réglage local plus récent, pas encore envoyé */
-      config = normaliser(doc.data());
-      ecrire(CLE_CONFIG, config);
-      afficherSelonJoueur();
-    }, function(err){
-      etatSync = (err && err.code === "permission-denied") ? "refus-lecture" : "hors-ligne";
-      console.warn("Lecture hub/joueurs impossible.", err); majStatutPJ();
-    });
-  }
-  function connexionAnonyme(){
-    return firebase.auth().signInAnonymously().then(function(){ firebaseOK = true; ecouterConfig(); });
-  }
-  function demarrerFirebase(){
-    if(typeof firebase === "undefined" || location.protocol === "file:"){ etatSync = "local"; return; }
-    try{
-      if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
-      db = firebase.firestore();
-    }catch(e){ etatSync = "local"; return; }
-    var stop = firebase.auth().onAuthStateChanged(function(u){
-      stop();
-      if(u){ firebaseOK = true; ecouterConfig(); }
-      else connexionAnonyme().catch(function(e){ etatSync = "hors-ligne"; console.warn(e); majStatutPJ(); });
-    });
-  }
-  function estCompteParent(){
-    var u = firebaseOK && firebase.auth().currentUser;
-    return !!(u && !u.isAnonymous);
-  }
+  /* ---------- Liste des enfants : lue par hub-commun.js (HubJoueur, Firebase), copie locale partagée ---------- */
+  function rechargerConfig(){ config = normaliser(lire(CLE_CONFIG, null)); afficherSelonJoueur(); }
 
-  /* ---------- Message bref ---------- */
-  var minuteurToast = null;
-  function toast(t){
-    var z = $("toast-hub"); z.textContent = t; z.style.display = "block";
-    clearTimeout(minuteurToast); minuteurToast = setTimeout(function(){ z.style.display = "none"; }, 3500);
-  }
-
-
-  /* ---------- Fenêtre « Joueurs et jeux » (Mode Parent), v5.0 : un enfant à la fois ---------- */
-  var brouillon = null, fondPJ = null, connexionVisible = false;
-  function ouvrirPJ(){
-    if(!window.HubParent || !window.HubParent.actif()) return;   /* réservé au Mode Parent déverrouillé */
-    brouillon = JSON.parse(JSON.stringify({ joueurs: config.joueurs, attributions: config.attributions }));
-    var actif = joueurActif();
-    brouillon.sel = actif ? actif.id : (brouillon.joueurs[0] ? brouillon.joueurs[0].id : null);
-    connexionVisible = false;
-    if(!fondPJ){
-      fondPJ = document.createElement("div"); fondPJ.className = "pj-fond";
-      fondPJ.setAttribute("role", "dialog"); fondPJ.setAttribute("aria-modal", "true"); fondPJ.setAttribute("aria-label", "Joueurs et jeux");
-      fondPJ.addEventListener("click", clicPJ);
-      fondPJ.addEventListener("input", saisiePJ);
-      document.body.appendChild(fondPJ);
-    }
-    fondPJ.hidden = false;
-    rendrePJ();
-  }
-  function fermerPJ(){ if(fondPJ) fondPJ.hidden = true; brouillon = null; }
-  function texteStatut(){
-    if(etatSync === "en-ligne") return "🟢 En ligne" + NB + ": le réglage est partagé avec tous les appareils et tous les jeux.";
-    if(etatSync === "refus-lecture") return "🟠 Firebase refuse l’accès au réglage" + NB + ": la règle « hub » n’est pas encore installée. Le réglage restera sur cet appareil.";
-    if(etatSync === "hors-ligne") return "🔴 Hors connexion" + NB + ": le réglage sera enregistré sur cet appareil seulement.";
-    return "⚪ Mode local (fichier ouvert sur l’appareil)" + NB + ": le réglage reste sur cet appareil.";
-  }
-  function majStatutPJ(){ var s = document.getElementById("pj-statut"); if(s) s.textContent = texteStatut(); }
-  function indexSel(){
-    for(var i = 0; i < brouillon.joueurs.length; i++){ if(brouillon.joueurs[i].id === brouillon.sel) return i; }
-    return -1;
-  }
-  function aLeJeu(href, id){
-    var a = attributionDe(brouillon, href);
-    return !a || a.joueurs.indexOf(id) >= 0;
-  }
-  function rendrePJ(){
-    var i = indexSel(); if(i < 0 && brouillon.joueurs.length){ brouillon.sel = brouillon.joueurs[0].id; i = 0; }
-    var j = i >= 0 ? brouillon.joueurs[i] : null;
-    var h = "<div class=\"pj-boite\"><h2>👥 Joueurs et jeux</h2>";
-    h += "<p class=\"pj-aide\">Touche un enfant, puis choisis ses jeux. Chaque jeu le reconnaît automatiquement" + NB + ": plus besoin de le recréer dans chaque jeu.</p>";
-    h += "<div class=\"pj-enfants\">";
-    brouillon.joueurs.forEach(function(x){
-      h += "<button type=\"button\" class=\"pj-enfant" + (x.id === brouillon.sel ? " on" : "") + "\" data-pj=\"choisir\" data-id=\"" + esc(x.id) + "\">" + esc((x.emoji || "🙂") + " " + (x.nom || "Nouveau")) + "</button>";
-    });
-    h += "<button type=\"button\" class=\"pj-enfant ajout\" data-pj=\"ajouter\" aria-label=\"Ajouter un enfant\">➕ Ajouter</button></div>";
-    if(!j){
-      h += "<p class=\"pj-aide\">Aucun enfant pour l’instant" + NB + ": tout le monde voit tous les jeux, sans écran « Qui joue" + NB + "? ».</p>";
-    } else {
-      h += "<div class=\"pj-fiche\"><div class=\"pj-ligne\">" +
-        "<input class=\"pj-emoji\" data-champ=\"emoji\" maxlength=\"4\" aria-label=\"Emoji de l’enfant\" value=\"" + esc(j.emoji) + "\">" +
-        "<input class=\"pj-nom\" data-champ=\"nom\" maxlength=\"20\" placeholder=\"Prénom ou pseudo\" aria-label=\"Prénom de l’enfant\" value=\"" + esc(j.nom) + "\">" +
-        "<button type=\"button\" class=\"bouton rouge petit\" data-pj=\"supprimer\">Supprimer</button></div>" +
-        "<div class=\"pj-themes\">Couleur de sa page" + NB + ":" +
-        THEMES.map(function(t){
-          var on = themeDe(j) === t.id;
-          return "<button type=\"button\" class=\"pj-puce" + (on ? " on" : "") + "\" aria-pressed=\"" + on + "\" data-pj=\"theme\" data-theme=\"" + t.id + "\">" + (on ? "✅ " : "") + esc(t.nom) + "</button>";
-        }).join("") + "</div></div>";
-      var total = 0, coches = 0;
-      TOOLS.forEach(function(t){ if(t.esp === "e"){ total++; if(aLeJeu(t.href, j.id)) coches++; } });
-      h += "<div class=\"pj-compte\" id=\"pj-compte\">" + coches + " jeu" + (coches > 1 ? "x" : "") + " sur " + total + " pour " + esc(j.nom || "cet enfant") + "</div>";
-      ONGLETS.forEach(function(o){
-        var jeux = TOOLS.filter(function(t){ return t.esp === "e" && ongletDe(t.sec) === o.id; });
-        if(!jeux.length) return;
-        h += "<div class=\"pj-rub\">" + esc(o.titre) + "</div>";
-        jeux.forEach(function(t){
-          var on = aLeJeu(t.href, j.id);
-          h += "<button type=\"button\" class=\"pj-jeu\" role=\"switch\" aria-checked=\"" + on + "\" data-pj=\"basculer\" data-href=\"" + esc(t.href) + "\">" +
-            "<span class=\"e\" aria-hidden=\"true\">" + esc(t.emoji) + "</span><span class=\"t\">" + esc(t.titre) + "</span><span class=\"pj-sw\"></span></button>";
-        });
-      });
-    }
-    h += "<p class=\"pj-statut\" id=\"pj-statut\">" + esc(texteStatut()) + "</p>";
-    h += "<div class=\"pj-connexion\" id=\"pj-connexion\"" + (connexionVisible ? "" : " hidden") + ">" +
-      "<p class=\"pj-aide\"><b>Connexion du compte parent</b> (le même que pour Quiz Math Foot) pour enregistrer en ligne" + NB + ":</p>" +
-      "<input type=\"email\" id=\"pj-email\" placeholder=\"parent@exemple.fr\" autocomplete=\"username\">" +
-      "<div class=\"pj-mdp\"><input type=\"password\" id=\"pj-mdp\" placeholder=\"Mot de passe\" autocomplete=\"current-password\">" +
-      "<button type=\"button\" class=\"pj-oeil\" data-pj=\"oeil\" aria-label=\"Afficher ou masquer le mot de passe\">👁️</button></div></div>";
-    h += "<div class=\"pj-erreur\" id=\"pj-erreur\" role=\"alert\"></div>";
-    h += "<div class=\"pj-actions\"><button type=\"button\" class=\"bouton\" data-pj=\"enregistrer\">💾 " + (connexionVisible ? "Se connecter et enregistrer" : "Enregistrer") + "</button>" +
-      "<button type=\"button\" class=\"bouton clair\" data-pj=\"fermer\">Fermer sans enregistrer</button></div>";
-    h += "</div>";
-    fondPJ.innerHTML = h;
-  }
-  function saisiePJ(e){
-    var c = e.target.getAttribute("data-champ");
-    if(!c || !brouillon) return;
-    var i = indexSel();
-    if(i < 0) return;
-    brouillon.joueurs[i][c] = e.target.value;
-    /* met à jour l'étiquette de l'enfant sans tout redessiner (le curseur reste dans le champ) */
-    var b = fondPJ.querySelector(".pj-enfant.on");
-    if(b) b.textContent = (brouillon.joueurs[i].emoji || "🙂") + " " + (brouillon.joueurs[i].nom || "Nouveau");
-  }
-  function clicPJ(e){
-    if(e.target === fondPJ){ return; }
-    var b = e.target.closest ? e.target.closest("[data-pj]") : null;
-    if(!b || !brouillon) return;
-    var action = b.getAttribute("data-pj");
-    if(action === "fermer"){ fermerPJ(); return; }
-    if(action === "oeil"){ var m = $("pj-mdp"); m.type = m.type === "password" ? "text" : "password"; return; }
-    if(action === "choisir"){ brouillon.sel = b.getAttribute("data-id"); rendrePJ(); return; }
-    if(action === "ajouter"){
-      var nv = { id: "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: "", emoji: "🙂", theme: "classique" };
-      brouillon.joueurs.push(nv); brouillon.sel = nv.id;
-      /* un nouvel enfant reçoit tous les jeux déjà réglés : il suffit ensuite d’en décocher */
-      brouillon.attributions.forEach(function(a){ if(a.joueurs.indexOf(nv.id) < 0) a.joueurs.push(nv.id); });
-      rendrePJ();
-      var champ = fondPJ.querySelector(".pj-nom"); if(champ) champ.focus();
-      return;
-    }
-    var i = indexSel(); if(i < 0) return;
-    if(action === "supprimer"){
-      var id = brouillon.joueurs[i].id;
-      brouillon.joueurs.splice(i, 1);
-      brouillon.attributions.forEach(function(a){ a.joueurs = a.joueurs.filter(function(x){ return x !== id; }); });
-      brouillon.sel = brouillon.joueurs[0] ? brouillon.joueurs[0].id : null;
-      rendrePJ(); return;
-    }
-    if(action === "theme"){ brouillon.joueurs[i].theme = b.getAttribute("data-theme"); rendrePJ(); return; }
-    if(action === "basculer"){
-      var href = b.getAttribute("data-href"), jid = brouillon.sel;
-      var a = attributionDe(brouillon, href);
-      if(!a){   /* 1er réglage de ce jeu : on part de « visible par tous » */
-        a = { href: href, joueurs: brouillon.joueurs.map(function(x){ return x.id; }) };
-        brouillon.attributions.push(a);
-      }
-      var k = a.joueurs.indexOf(jid);
-      if(k >= 0) a.joueurs.splice(k, 1); else a.joueurs.push(jid);
-      var y = fondPJ.querySelector(".pj-boite") ? fondPJ.scrollTop : 0;
-      rendrePJ(); fondPJ.scrollTop = y;
-      return;
-    }
-    if(action === "enregistrer") enregistrerPJ();
-  }
-
-  function enregistrerPJ(){
-    var err = $("pj-erreur"); err.textContent = "";
-    var noms = {}, probleme = "";
-    brouillon.joueurs.forEach(function(j){
-      j.nom = String(j.nom || "").trim(); j.emoji = String(j.emoji || "").trim() || "🙂";
-      if(!j.nom) probleme = "Chaque joueur doit avoir un prénom ou un pseudo.";
-      else if(noms[j.nom.toLowerCase()]) probleme = "Deux joueurs ont le même nom : « " + j.nom + " ».";
-      noms[j.nom.toLowerCase()] = true;
-    });
-    if(probleme){ err.textContent = probleme; return; }
-    var ids = brouillon.joueurs.map(function(j){ return j.id; });
-    brouillon.attributions.forEach(function(a){ a.joueurs = a.joueurs.filter(function(x){ return ids.indexOf(x) >= 0; }); });
-    var aEcrire = { joueurs: brouillon.joueurs, attributions: brouillon.attributions, maj: Date.now() };
-
-    var garderLocal = function(message){
-      config = normaliser(aEcrire); config.nonSync = true;
-      ecrire(CLE_CONFIG, config); fermerPJ(); afficherSelonJoueur(); majParent(); toast(message);
-    };
-    if(!firebaseOK){ garderLocal("💾 Enregistré sur cet appareil (pas de connexion à Firebase)."); return; }
-
-    var envoyer = function(){
-      return db.collection("hub").doc("joueurs").set(aEcrire).then(function(){
-        config = normaliser(aEcrire); ecrire(CLE_CONFIG, config);
-        fermerPJ(); afficherSelonJoueur(); majParent(); toast("✅ Enregistré pour tous les appareils.");
-      });
-    };
-    var echec = function(e){
-      console.warn("Écriture hub/joueurs impossible.", e);
-      if(e && e.code === "permission-denied") garderLocal("⚠️ Firebase a refusé l'écriture (règle « hub » manquante ou mauvais compte). Enregistré sur cet appareil seulement.");
-      else garderLocal("⚠️ Envoi impossible. Enregistré sur cet appareil seulement.");
-    };
-    /* Repasse l'appareil en session anonyme : un enfant ne doit jamais hériter de la session parent
-       (sinon le Mode Parent de Quiz Math Foot, sur le même site, s'ouvrirait sans mot de passe). */
-    var revenirAnonyme = function(){
-      return firebase.auth().signOut().then(connexionAnonyme).catch(function(e){ console.warn(e); });
-    };
-
-    if(estCompteParent()){ envoyer().catch(echec); return; }
-    if(!connexionVisible){
-      connexionVisible = true; rendrePJ();
-      $("pj-erreur").textContent = "Connecte-toi avec le compte parent pour enregistrer en ligne.";
-      $("pj-email").focus();
-      return;
-    }
-    var email = $("pj-email").value.trim(), mdp = $("pj-mdp").value;
-    if(!email || !mdp){ err.textContent = "Renseigne l'email et le mot de passe du compte parent."; return; }
-    err.textContent = "Connexion…";
-    firebase.auth().signInWithEmailAndPassword(email, mdp).then(function(){
-      return envoyer().catch(echec).then(revenirAnonyme);
-    }).catch(function(e){
-      var code = e && e.code;
-      err.textContent = (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found")
-        ? "Email ou mot de passe incorrect." : "Connexion impossible (" + code + ").";
+  /* ---------- Catalogue des jeux pour l'Espace Parent (hub-commun.js lit « hub:catalogue ») ---------- */
+  function publierCatalogue(){
+    var ongletDe = {};
+    SECTIONS.forEach(function(s){ ongletDe[s.id] = ongletDe_(s.id); });
+    ecrire("hub:catalogue", {
+      maj: Date.now(),
+      onglets: ONGLETS.map(function(o){ return { id:o.id, titre:o.titre }; }),
+      ongletDe: ongletDe,
+      tools: TOOLS.map(function(t){ return { esp:t.esp, sec:t.sec, emoji:t.emoji, titre:t.titre, href:t.href }; })
     });
   }
 
   /* ===================== DÉMARRAGE ===================== */
+  publierCatalogue();
   afficherSelonJoueur();
-  demarrerFirebase();
-  window.addEventListener("load", majParent);
-  document.addEventListener("hub:parent", majParent);
+  document.addEventListener("hub:joueurs", rechargerConfig);
   window.addEventListener("pageshow", function(e){ if(e.persisted){ afficherSelonJoueur(); } });
 })();
 </script>
-<!-- hub-commun v1.3 : bouton Mes jeux + Mode Parent partage + joueurs centralises -->
+<!-- hub-commun v1.4 : bouton Mes jeux + Espace Parent + joueurs centralises -->
 <script src="hub-commun.js"></script>
 </body>
 </html>
