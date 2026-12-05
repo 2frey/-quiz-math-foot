@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <!--
   Les fractions et le nombre 1 — Plus petite, égale ou plus grande que 1 ? (CM2)
+  v1.1 (05/12/2026) : joueurs centralisés
+    - l’enfant choisi sur l’accueil du hub (liste Firebase, via hub-commun.js v1.3 / HubJoueur) est reconnu :
+      il est créé automatiquement dans ce jeu et la partie démarre sans écran « Qui joue ? »
+    - onglet Joueurs du Mode Parent : liste gérée depuis l’accueil du hub (« Joueurs et jeux »)
+    - si le jeu est ouvert hors du hub : fonctionnement inchangé (joueurs gérés ici)
   v1.0 (05/12/2026) : création, d’après la leçon « Numération — Les fractions (1) »
     - La règle : les 3 cas (numérateur = / < / > dénominateur) avec les exemples du cahier et des bandes dessinées
     - 4 niveaux : 1 Le bon panier · 2 Le bon signe (<, =, >) · 3 Je fabrique (nombre manquant) · 4 Défi éclair (chrono)
@@ -226,7 +231,7 @@
 <div class="app">
   <header class="haut">
     <span class="titre">🍕 Les fractions et le nombre 1</span>
-    <span class="badge-version">v1.0</span>
+    <span class="badge-version">v1.1</span>
   </header>
 
   <!-- ===== CHOIX DU JOUEUR ===== -->
@@ -254,7 +259,7 @@
       </div>
       <div class="rangee" style="margin-top:16px;">
         <button class="btn btn-secondaire" onclick="imprimerFiche()">🖨️ Fiche de révision</button>
-        <button class="btn btn-ghost" onclick="ecranJoueur()">Changer de joueur</button>
+        <button class="btn btn-ghost" id="btn-changer-joueur" onclick="ecranJoueur()">Changer de joueur</button>
       </div>
     </div>
   </section>
@@ -348,9 +353,12 @@
       </div>
 
       <div class="panneau actif" id="p-joueurs">
+        <div class="conseil" id="note-hub" style="display:none; margin:0 0 12px;"></div>
         <div id="liste-joueurs-parent"></div>
-        <label class="lbl" for="nouveau-joueur">Ajouter un joueur</label>
-        <div class="rangee"><input class="champ" id="nouveau-joueur" placeholder="Prénom" style="flex:1;"><button class="btn btn-primaire btn-petit" onclick="ajouterJoueur()">Ajouter</button></div>
+        <div id="ajout-local">
+          <label class="lbl" for="nouveau-joueur">Ajouter un joueur</label>
+          <div class="rangee"><input class="champ" id="nouveau-joueur" placeholder="Prénom" style="flex:1;"><button class="btn btn-primaire btn-petit" onclick="ajouterJoueur()">Ajouter</button></div>
+        </div>
       </div>
 
       <div class="panneau" id="p-reglages">
@@ -396,7 +404,7 @@
     <button class="btn btn-ghost btn-large" onclick="ecranJoueur()">← Quitter le Mode Parent</button>
   </section>
 
-  <footer class="pied">Les fractions et le nombre 1 · v1.0 · données enregistrées sur cet appareil uniquement</footer>
+  <footer class="pied">Les fractions et le nombre 1 · v1.1 · données enregistrées sur cet appareil uniquement</footer>
 </div>
 
 <div class="voile" id="voile"><div class="modale" id="modale"></div></div>
@@ -408,7 +416,7 @@
 /* ============================================================
    CONSTANTES
    ============================================================ */
-const VERSION = "v1.0";
+const VERSION = "v1.1";
 const NB = " ";
 const CLES = {J:"frac1_v1_joueurs", S:"frac1_v1_sessions", C:"frac1_v1_code", R:"frac1_v1_reglages"};
 const NOMS_NIVEAU = {1:"Le bon panier", 2:"Le bon signe", 3:"Je fabrique", 4:"Défi éclair"};
@@ -458,6 +466,29 @@ function reglages(){ return Object.assign({nbQuestions:8, dureeDefi:60}, lire(CL
 function joueurCourant(){ return joueurs().find(j => j.nom === ETAT.joueur) || {nom:ETAT.joueur || "", aide:false}; }
 
 let ETAT = { joueur:null, filtreHist:"__tous__", apresCode:null };
+
+/* ============================================================
+   JOUEURS CENTRALISÉS (hub-commun.js v1.3 : HubJoueur)
+   L’enfant choisi sur l’accueil du hub est créé ici s’il n’existe pas, puis utilisé directement.
+   Le lien est gardé par l’identifiant du hub (hubId) : un changement de prénom dans le hub suit.
+   ============================================================ */
+function joueurHub(){ try{ return (window.HubJoueur && window.HubJoueur.actif()) || null; }catch(e){ return null; } }
+function gereParHub(){ try{ return !!(window.HubJoueur && window.HubJoueur.liste().length); }catch(e){ return false; } }
+function synchroJoueurHub(){
+  const h = joueurHub();
+  if(!h) return null;
+  const js = joueurs();
+  let j = js.find(x => x.hubId === h.id) || js.find(x => !x.hubId && x.nom.toLowerCase() === h.nom.toLowerCase());
+  if(!j){ j = {nom:h.nom, aide:false, hubId:h.id}; js.push(j); }
+  else if(j.nom !== h.nom){
+    const ancien = j.nom; j.nom = h.nom;
+    ecrire(CLES.S, sessions().map(s => { if(s.joueur === ancien) s.joueur = h.nom; return s; }));
+  }
+  j.hubId = h.id;
+  ecrire(CLES.J, js);
+  ETAT.joueur = h.nom;
+  return h;
+}
 let J = null; // partie en cours
 
 /* ============================================================
@@ -492,6 +523,7 @@ function afficher(id){
 }
 function ecranJoueur(){
   arreterChrono();
+  if(synchroJoueurHub()){ ecranMenu(); return; }
   const js = joueurs();
   const z = $("liste-joueurs");
   if(!js.length){
@@ -506,8 +538,10 @@ function ecranJoueur(){
 }
 function ecranMenu(){
   arreterChrono();
+  synchroJoueurHub();
   if(!ETAT.joueur){ ecranJoueur(); return; }
   $("menu-bonjour").textContent = "Bonjour " + ETAT.joueur + NB + "!";
+  $("btn-changer-joueur").style.display = joueurHub() ? "none" : "";
   const ss = sessions().filter(s => s.joueur === ETAT.joueur);
   for(let n=1;n<=4;n++){
     const sn = ss.filter(s => s.niveau === n);
@@ -1020,10 +1054,18 @@ function ongletParent(p){
 }
 function rendreJoueursParent(){
   const js = joueurs(); const z = $("liste-joueurs-parent");
+  const hub = gereParHub(), h = joueurHub();
+  $("note-hub").style.display = hub ? "block" : "none";
+  $("ajout-local").style.display = hub ? "none" : "block";
+  if(hub){
+    $("note-hub").innerHTML = "🔗 Les joueurs se gèrent dans l’accueil du hub (Mode Parent → 👥 Joueurs et jeux). Ils arrivent ici tout seuls." +
+      (h ? "<br>Joueur actuel" + NB + ": <strong>" + esc(h.nom) + "</strong>" : "");
+  }
   if(!js.length){ z.innerHTML = "<p class='vide'>Aucun joueur. Ajoute un prénom ci-dessous.</p>"; return; }
   z.innerHTML = js.map((j,i) => "<div class='ligne-joueur'><span class='nom'>"+esc(j.nom)+"</span>" +
+    (j.hubId && hub ? "<span class='pastille'>🔗 hub</span>" :
     "<button class='btn btn-secondaire btn-petit' data-ren='"+i+"'>✏️ Renommer</button>" +
-    "<button class='btn btn-secondaire btn-petit' data-sup='"+i+"'>🗑️ Supprimer</button></div>").join("");
+    "<button class='btn btn-secondaire btn-petit' data-sup='"+i+"'>🗑️ Supprimer</button>") + "</div>").join("");
   z.querySelectorAll("[data-ren]").forEach(b => b.onclick = () => renommerJoueur(+b.dataset.ren));
   z.querySelectorAll("[data-sup]").forEach(b => b.onclick = () => supprimerJoueur(+b.dataset.sup));
 }
@@ -1230,6 +1272,11 @@ function init(){
   $("pc-code2").addEventListener("keydown", ev => { if(ev.key === "Enter") creerCode(); });
   $("nouveau-joueur").addEventListener("keydown", ev => { if(ev.key === "Enter") ajouterJoueur(); });
   $("voile").addEventListener("click", ev => { if(ev.target.id === "voile") fermerModale(); });
+  if(window.HubJoueur) window.HubJoueur.surChangement(() => {
+    if(J) return; // jamais pendant une partie
+    const ecr = document.querySelector(".ecran.actif");
+    if(ecr && (ecr.id === "ecran-joueur" || ecr.id === "ecran-menu")) ecranJoueur();
+  });
   ecranJoueur();
 }
 document.addEventListener("DOMContentLoaded", init);
