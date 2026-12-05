@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<!--
+  Les fractions et le nombre 1 — Plus petite, égale ou plus grande que 1 ? (CM2)
+  v1.1 (05/12/2026) : joueurs centralisés
+    - l’enfant choisi sur l’accueil du hub (liste Firebase, via hub-commun.js v1.3 / HubJoueur) est reconnu :
+      il est créé automatiquement dans ce jeu et la partie démarre sans écran « Qui joue ? »
+    - onglet Joueurs du Mode Parent : liste gérée depuis l’accueil du hub (« Joueurs et jeux »)
+    - si le jeu est ouvert hors du hub : fonctionnement inchangé (joueurs gérés ici)
+  v1.0 (05/12/2026) : création, d’après la leçon « Numération — Les fractions (1) »
+    - La règle : les 3 cas (numérateur = / < / > dénominateur) avec les exemples du cahier et des bandes dessinées
+    - 4 niveaux : 1 Le bon panier · 2 Le bon signe (<, =, >) · 3 Je fabrique (nombre manquant) · 4 Défi éclair (chrono)
+    - Fiche de révision imprimable : la règle + 4 exercices + corrigé (nouveaux nombres à chaque impression)
+    - Mode Parent standard : code créé au 1er accès, joueurs, réglages (mémo par joueur, nombre de questions,
+      durée du défi), historique, analyse, rapport, données ; intégration au hub (HubHistorique, HubRapport)
+  Stockage local : clés frac1_v1_* (ne pas renommer)
+-->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="hub-parent" content="propre">
+<meta name="hub" content='{"titre":"Les fractions et le nombre 1","texte":"Plus petite, égale ou plus grande que 1 ? Range les fractions dans le bon panier !","emoji":"🍕","couleur":"violet","section":"entrainement","etiquette":"Fractions","bouton":"▶ Jouer"}'>
+<title>Les fractions et le nombre 1</title>
+<style>
+  :root{
+    --bleu:#1E5AA8; --bleu-f:#123E78; --bleu-c:#E8F0FB;
+    --or:#F2B705; --or-c:#FFF6D6; --or-f:#8A6400;
+    --vert:#2E8B57; --vert-c:#E5F5EC; --vert-f:#1E5E3A;
+    --violet:#6A44D4; --violet-c:#EFEAFD; --violet-f:#45288F;
+    --corail:#E8833A; --corail-c:#FDEFE3; --corail-f:#9A4A10;
+    --gris:#5B6472; --gris-c:#F3F5F8; --bord:#DDE3EC;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; font-family:'Segoe UI', Verdana, Arial, sans-serif; color:#1F2633;
+    background:linear-gradient(160deg,#F1ECFD 0%,#FDF8EA 100%); min-height:100vh;}
+  .app{max-width:780px; margin:0 auto; padding:16px 14px 60px;}
+  .ecran{display:none;} .ecran.actif{display:block; animation:apparition .25s ease;}
+  @keyframes apparition{from{opacity:0; transform:translateY(6px);} to{opacity:1; transform:none;}}
+  header.haut{display:flex; justify-content:space-between; align-items:center; margin:4px 0 16px;}
+  header.haut .titre{font-weight:800; color:var(--violet); font-size:16px;}
+  .badge-version{font-size:11px; color:#7F8899; background:#fff; border:1px solid var(--bord); padding:2px 9px; border-radius:20px;}
+  .carte{background:#fff; border:1px solid var(--bord); border-radius:18px; padding:20px; box-shadow:0 2px 12px rgba(60,40,120,.07); margin-bottom:16px;}
+  h1{font-size:23px; margin:0 0 8px;} h2{font-size:19px; margin:0 0 10px;} h3{font-size:16px; margin:16px 0 8px;}
+  p{line-height:1.5;}
+  .consigne{background:var(--violet-c); border:2px dashed var(--violet); color:var(--violet-f); border-radius:12px;
+    padding:12px 14px; font-weight:700; font-size:15px; margin:12px 0 14px; text-align:center;}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; border:none; border-radius:14px;
+    padding:13px 18px; font-size:15px; font-weight:700; cursor:pointer; font-family:inherit; transition:transform .08s;}
+  .btn:active{transform:scale(.97);}
+  .btn-primaire{background:var(--violet); color:#fff; box-shadow:0 3px 0 var(--violet-f);}
+  .btn-secondaire{background:#fff; color:var(--violet); border:2px solid var(--violet-c);}
+  .btn-or{background:var(--or); color:#3D2C00; box-shadow:0 3px 0 #B38800;}
+  .btn-danger{background:#C0392B; color:#fff;}
+  .btn-ghost{background:transparent; color:var(--gris); font-weight:600;}
+  .btn-petit{padding:8px 12px; font-size:13px; border-radius:10px;}
+  .btn-large{width:100%;}
+  .rangee{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+  .rangee > .btn{flex:1;}
+  .lien-parent{display:block; margin:26px auto 0; background:none; border:none; color:#98A1B3; font-size:12.5px; cursor:pointer; font-family:inherit;}
+  .vide{color:#8A93A6; text-align:center; font-size:14px; padding:14px 0;}
+
+  /* Fractions écrites */
+  .frac{display:inline-flex; flex-direction:column; align-items:center; vertical-align:middle; line-height:1.08; font-weight:800; margin:0 3px;}
+  .frac .num{padding:0 6px 2px; border-bottom:3px solid currentColor; min-width:1.1em; text-align:center;}
+  .frac .den{padding:2px 6px 0; min-width:1.1em; text-align:center;}
+  .frac .trou{color:var(--violet); background:var(--violet-c); border-radius:6px; padding:0 8px;}
+  .grosse{font-size:46px;}
+  .moyenne{font-size:24px;}
+  .num-c{color:var(--bleu);} .den-c{color:var(--corail-f);}
+
+  /* Joueurs */
+  .liste-pills{display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:10px 0;}
+  .pill{background:var(--violet-c); color:var(--violet-f); border:2px solid transparent; border-radius:30px;
+    padding:12px 20px; font-weight:800; font-size:16px; cursor:pointer; font-family:inherit;}
+  .pill:active{border-color:var(--violet); background:#fff;}
+
+  /* Menu */
+  .grille-niveaux{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  @media(max-width:520px){.grille-niveaux{grid-template-columns:1fr;}}
+  .tuile{background:#fff; border:2px solid var(--bord); border-radius:16px; padding:16px; cursor:pointer; text-align:left;
+    font-family:inherit; display:flex; gap:12px; align-items:flex-start;}
+  .tuile:active{border-color:var(--violet);}
+  .tuile .emoji{font-size:30px; line-height:1;}
+  .tuile strong{display:block; font-size:15.5px; margin-bottom:3px; color:#1F2633;}
+  .tuile span.desc{font-size:12.5px; color:var(--gris); line-height:1.4;}
+  .tuile .meilleur{display:inline-block; margin-top:6px; font-size:11.5px; background:var(--or-c); color:var(--or-f); padding:2px 8px; border-radius:10px;}
+  .tuile.methode{grid-column:1/-1; background:var(--or-c); border-color:#F5D774;}
+
+  /* Jeu */
+  .barre-jeu{display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;}
+  .etiquette{font-size:12.5px; font-weight:700; background:#fff; border:1px solid var(--bord); padding:5px 11px; border-radius:20px; color:var(--violet-f);}
+  .etiquette.chrono{font-size:16px; color:#fff; background:var(--violet); border-color:var(--violet);}
+  .etiquette.chrono.urgent{background:var(--corail);}
+  .progression{display:flex; gap:5px; margin-bottom:12px;}
+  .progression .seg{flex:1; height:7px; border-radius:6px; background:var(--bord);}
+  .progression .seg.ok{background:var(--vert);} .progression .seg.ko{background:var(--corail);} .progression .seg.encours{background:var(--violet);}
+  .question{text-align:center; margin:8px 0 4px; color:#1F2633; display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;}
+  .question .comp{font-size:40px; font-weight:800;}
+  .question .case-signe{display:inline-flex; align-items:center; justify-content:center; width:62px; height:62px; border:3px dashed var(--violet); border-radius:14px; font-size:38px; font-weight:900; color:var(--violet);}
+
+  .paniers{display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px;}
+  .panier{padding:14px 6px; text-align:center; border-radius:16px; border:3px solid var(--bord); background:#fff; cursor:pointer; font-family:inherit; user-select:none;}
+  .panier .symb{display:block; font-size:30px; font-weight:900; line-height:1.1;}
+  .panier .mot{display:block; font-size:13px; font-weight:700; color:var(--gris); margin-top:4px;}
+  .panier.p-inf{border-color:#BCD3F2;} .panier.p-egal{border-color:#B6E0C7;} .panier.p-sup{border-color:#D3C6F7;}
+  .panier.juste{border-color:var(--vert); background:var(--vert-c); color:var(--vert-f);}
+  .panier.faux{border-color:var(--corail); background:var(--corail-c); color:var(--corail-f);}
+  .panier.eteint{opacity:.45;}
+  @media(max-width:420px){ .panier .symb{font-size:24px;} .panier .mot{font-size:11.5px;} .grosse{font-size:40px;} .question .comp{font-size:34px;} }
+
+  .zone-reponse{display:flex; align-items:center; justify-content:center; gap:10px; margin:16px 0 6px; flex-wrap:wrap;}
+  .zone-reponse label{font-weight:800; font-size:16px;}
+  .zone-reponse input{font-size:26px; font-weight:800; width:150px; padding:10px 12px; border-radius:12px; border:3px solid var(--bord); text-align:center; font-family:inherit;}
+  .zone-reponse input:focus{outline:none; border-color:var(--violet);}
+
+  .flash{height:30px; text-align:center; font-weight:800; font-size:18px; margin-top:10px;}
+  .flash.ok{color:var(--vert);} .flash.ko{color:var(--corail-f);}
+
+  /* Bandes */
+  .bandes{display:flex; flex-direction:column; gap:6px; max-width:380px; margin:10px auto 4px;}
+  .bande-ligne{display:flex; align-items:center; gap:8px;}
+  .bande{flex:1; display:flex; height:28px; border:2px solid #1F2633; border-radius:6px; overflow:hidden; background:#fff;}
+  .part{flex:1; border-right:1.5px solid #1F2633;}
+  .part:last-child{border-right:none;}
+  .part.pleine{background:var(--or); -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  .bande-nom{font-size:11.5px; color:var(--gris); white-space:nowrap; width:58px;}
+
+  /* Retours */
+  .retour{border-radius:14px; padding:14px 16px; margin-top:14px; font-size:15px; line-height:1.5;}
+  .retour.ok{background:var(--vert-c); border:2px solid #A9DCBF; color:var(--vert-f);}
+  .retour.indice{background:var(--corail-c); border:2px solid #F5C9A6; color:var(--corail-f);}
+  .retour.correction{background:var(--or-c); border:2px solid #F5D774; color:#5C4300;}
+  .boutons-jeu{display:flex; gap:10px; margin-top:16px;}
+  .boutons-jeu .btn{flex:1;}
+
+  /* Règle */
+  .regle{border-radius:14px; padding:14px; margin-bottom:12px; border:2px solid;}
+  .regle.r-egal{background:var(--vert-c); border-color:#B6E0C7;}
+  .regle.r-inf{background:var(--bleu-c); border-color:#BCD3F2;}
+  .regle.r-sup{background:var(--violet-c); border-color:#D3C6F7;}
+  .regle .titre-r{font-weight:800; font-size:16px; margin-bottom:6px;}
+  .regle .ex{display:flex; flex-wrap:wrap; gap:10px 18px; align-items:center; font-size:20px; margin:8px 0;}
+  .regle .ex span.eg{font-weight:800;}
+  .moyen-memo{background:var(--or-c); border-radius:12px; padding:12px 14px; font-weight:700; color:var(--or-f); text-align:center; margin:12px 0;}
+  .vocab{display:flex; align-items:center; justify-content:center; gap:16px; margin:6px 0 14px; flex-wrap:wrap;}
+  .vocab .legende{font-size:14px; line-height:1.7;}
+
+  /* Score */
+  .score{text-align:center; padding:10px 0 4px;}
+  .score .gros{font-size:56px; font-weight:900; color:var(--violet);}
+  .score .sur{font-size:24px; color:var(--gris);}
+  .etoiles{font-size:26px; letter-spacing:3px; text-align:center; margin:6px 0 12px; word-break:break-all;}
+  .ligne-bilan{display:flex; justify-content:space-between; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--bord); font-size:15px;}
+  .ligne-bilan:last-child{border-bottom:none;}
+
+  /* Mode Parent */
+  .onglets{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:16px;}
+  .onglet{flex:1 1 30%; padding:10px 6px; border-radius:10px; background:var(--gris-c); font-weight:700; font-size:13px; color:var(--gris); cursor:pointer; text-align:center; border:none; font-family:inherit;}
+  .onglet.actif{background:var(--violet); color:#fff;}
+  .panneau{display:none;} .panneau.actif{display:block;}
+  .ligne-joueur{display:flex; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--bord); flex-wrap:wrap;}
+  .ligne-joueur .nom{flex:1; font-weight:800; min-width:110px;}
+  .interrupteur{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--gris); cursor:pointer;}
+  .toggle{width:48px; height:28px; border-radius:20px; background:#CBD2DE; position:relative; flex-shrink:0; transition:background .15s;}
+  .toggle::after{content:""; position:absolute; top:3px; left:3px; width:22px; height:22px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .15s;}
+  .toggle.on{background:var(--vert);} .toggle.on::after{left:23px;}
+  .champ{width:100%; padding:12px; border-radius:12px; border:2px solid var(--bord); font-size:15px; font-family:inherit;}
+  .champ:focus{outline:none; border-color:var(--violet);}
+  .champ-mdp{position:relative; margin-bottom:10px;}
+  .champ-mdp .champ{padding-right:50px;}
+  .champ-mdp .oeil{position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; font-size:20px; cursor:pointer; padding:6px;}
+  label.lbl{display:block; font-weight:700; font-size:13px; color:var(--gris); margin:14px 0 6px;}
+  .segment{display:flex; gap:6px; flex-wrap:wrap;}
+  .segment button{flex:1; padding:10px; border-radius:10px; border:2px solid var(--bord); background:#fff; font-weight:700; cursor:pointer; font-family:inherit;}
+  .segment button.actif{border-color:var(--violet); background:var(--violet-c); color:var(--violet-f);}
+  .carte-hist{border:1px solid var(--bord); border-radius:12px; padding:11px 13px; margin-bottom:8px; cursor:pointer;}
+  .carte-hist .haut{display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-size:14px;}
+  .carte-hist .detail{display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--bord); font-size:13px; line-height:1.6;}
+  .carte-hist.ouvert .detail{display:block;}
+  .pastille{display:inline-block; font-size:12px; font-weight:700; padding:3px 9px; border-radius:12px; background:var(--gris-c); color:#4B5261; margin:4px 4px 0 0;}
+  .pastille.bien{background:var(--vert-c); color:var(--vert-f);} .pastille.moyen{background:var(--or-c); color:var(--or-f);} .pastille.faible{background:var(--corail-c); color:var(--corail-f);}
+  .fiche{border:1px solid var(--bord); border-radius:14px; padding:14px; margin-bottom:14px;}
+  .fiche h4{margin:0 0 8px; font-size:15.5px; color:var(--violet-f);}
+  .conseil{background:var(--violet-c); border-radius:10px; padding:9px 12px; font-size:13.5px; margin-top:10px; color:var(--violet-f);}
+  textarea.rapport{width:100%; min-height:260px; font-family:Consolas, monospace; font-size:12.5px; border:2px solid var(--bord); border-radius:12px; padding:10px;}
+
+  /* Modale & toast */
+  .voile{display:none; position:fixed; inset:0; background:rgba(15,25,45,.55); z-index:50; align-items:center; justify-content:center; padding:16px;}
+  .voile.actif{display:flex;}
+  .modale{background:#fff; border-radius:20px; padding:20px; width:100%; max-width:520px; max-height:88vh; overflow-y:auto;}
+  .modale h3{margin:0 0 10px;}
+  .modale .boutons{display:flex; gap:10px; margin-top:16px;} .modale .boutons .btn{flex:1;}
+  #toast{display:none; position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#1F2633; color:#fff; padding:12px 18px; border-radius:12px; font-weight:600; font-size:14px; z-index:60; max-width:90%; text-align:center;}
+  #toast.erreur{background:#B4532A;} #toast.succes{background:var(--vert);}
+  footer.pied{text-align:center; font-size:11px; color:#A2AABB; margin-top:24px;}
+
+  /* Impression */
+  #zone-impression{display:none;}
+  @media print{
+    @page{margin:14mm;}
+    body{background:#fff;}
+    body > *:not(#zone-impression){display:none !important;}
+    #zone-impression{display:block !important; font-family:Arial, sans-serif; color:#000; font-size:14px;}
+    #zone-impression h1{font-size:20px; margin:0 0 4px;}
+    #zone-impression h2{font-size:16px; margin:16px 0 6px; border-bottom:1.5px solid #000; padding-bottom:2px;}
+    #zone-impression .entete{display:flex; justify-content:space-between; margin:8px 0 12px; font-size:14px;}
+    #zone-impression .retenir{border:2px solid #000; border-radius:8px; padding:8px 12px; page-break-inside:avoid;}
+    #zone-impression .retenir .ligne-r{display:flex; align-items:center; gap:14px; margin:6px 0; flex-wrap:wrap;}
+    #zone-impression .retenir .ligne-r .txt{flex:1; min-width:220px;}
+    #zone-impression .bandes{margin:0; width:200px; flex:0 0 200px;}
+    #zone-impression .bande{height:18px; border-width:1.5px;}
+    #zone-impression .part.pleine{background:#BBB !important;}
+    #zone-impression .bande-nom{display:none;}
+    #zone-impression .frac{font-size:17px;}
+    #zone-impression .frac .num{border-bottom-width:2px;}
+    #zone-impression .liste-frac{display:flex; flex-wrap:wrap; gap:10px 26px; margin:6px 0 10px;}
+    #zone-impression table.colonnes{width:100%; border-collapse:collapse;}
+    #zone-impression table.colonnes th, #zone-impression table.colonnes td{border:1.5px solid #000; width:33.3%; text-align:center; padding:6px;}
+    #zone-impression table.colonnes td{height:70px; vertical-align:top;}
+    #zone-impression .grille-items{display:grid; grid-template-columns:1fr 1fr; gap:12px 30px; margin:6px 0;}
+    #zone-impression .item{display:flex; align-items:center; gap:8px; font-size:17px;}
+    #zone-impression .boite{display:inline-block; width:38px; height:30px; border:1.5px solid #000; border-radius:4px; text-align:center; line-height:30px; font-weight:bold;}
+    #zone-impression .exo{page-break-inside:avoid;}
+    #zone-impression .saut{page-break-before:always;}
+    #zone-impression .vf td{padding:6px 8px; border-bottom:1px solid #999;}
+    #zone-impression pre{white-space:pre-wrap; font-size:12px;}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="haut">
+    <span class="titre">🍕 Les fractions et le nombre 1</span>
+    <span class="badge-version">v1.1</span>
+  </header>
+
+  <!-- ===== CHOIX DU JOUEUR ===== -->
+  <section id="ecran-joueur" class="ecran actif">
+    <div class="carte" style="text-align:center;">
+      <h1>🍕 Plus petite, égale ou plus grande que 1&nbsp;?</h1>
+      <p style="color:var(--gris); margin:0 0 6px;">Deviens le roi des fractions&nbsp;!</p>
+      <div class="consigne">Qui joue&nbsp;? Touche ton prénom.</div>
+      <div id="liste-joueurs" class="liste-pills"></div>
+      <button class="lien-parent" onclick="ouvrirParent()">👨‍👩‍👧 Mode Parent</button>
+    </div>
+  </section>
+
+  <!-- ===== MENU ===== -->
+  <section id="ecran-menu" class="ecran">
+    <div class="carte">
+      <h2 id="menu-bonjour">Bonjour&nbsp;!</h2>
+      <p style="color:var(--gris); margin:0 0 14px;">Choisis ton entraînement. Commence par relire la règle, puis le niveau 1.</p>
+      <div class="grille-niveaux">
+        <button class="tuile methode" onclick="ouvrirRegle()"><span class="emoji">📖</span><span><strong>La règle</strong><span class="desc">Relis ta leçon avec des dessins pour bien comprendre.</span></span></button>
+        <button class="tuile" onclick="lancer(1)"><span class="emoji">🧺</span><span><strong>1 · Le bon panier</strong><span class="desc">Range chaque fraction dans le bon panier.</span><span class="meilleur" id="best-1"></span></span></button>
+        <button class="tuile" onclick="lancer(2)"><span class="emoji">🐊</span><span><strong>2 · Le bon signe</strong><span class="desc">Choisis &lt;, = ou &gt;. Attention aux grands nombres&nbsp;!</span><span class="meilleur" id="best-2"></span></span></button>
+        <button class="tuile" onclick="lancer(3)"><span class="emoji">🛠️</span><span><strong>3 · Je fabrique</strong><span class="desc">Trouve le nombre qui manque pour que ce soit vrai.</span><span class="meilleur" id="best-3"></span></span></button>
+        <button class="tuile" onclick="lancer(4)"><span class="emoji">⚡</span><span><strong>4 · Défi éclair</strong><span class="desc">Un maximum de bonnes réponses avant la fin du chrono&nbsp;!</span><span class="meilleur" id="best-4"></span></span></button>
+      </div>
+      <div class="rangee" style="margin-top:16px;">
+        <button class="btn btn-secondaire" onclick="imprimerFiche()">🖨️ Fiche de révision</button>
+        <button class="btn btn-ghost" id="btn-changer-joueur" onclick="ecranJoueur()">Changer de joueur</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== RÈGLE ===== -->
+  <section id="ecran-regle" class="ecran">
+    <div class="carte">
+      <h2>📖 La règle</h2>
+      <div class="vocab">
+        <span class="frac grosse"><span class="num num-c">3</span><span class="den den-c">4</span></span>
+        <span class="legende"><strong class="num-c">3</strong> = le <strong>numérateur</strong> (en haut)&nbsp;: les parts que je prends.<br><strong class="den-c">4</strong> = le <strong>dénominateur</strong> (en bas)&nbsp;: les parts dans 1 unité.</span>
+      </div>
+      <div id="regle-contenu"></div>
+      <div class="moyen-memo">Je compare toujours le nombre du haut et le nombre du bas.</div>
+      <button class="btn btn-primaire btn-large" style="margin-top:6px;" onclick="ecranMenu()">J’ai compris, je m’entraîne&nbsp;!</button>
+    </div>
+  </section>
+
+  <!-- ===== JEU ===== -->
+  <section id="ecran-jeu" class="ecran">
+    <div class="barre-jeu">
+      <button class="btn btn-secondaire btn-petit" onclick="quitterPartie()">⏸ Menu</button>
+      <span class="etiquette" id="jeu-niveau"></span>
+      <span class="etiquette" id="jeu-compteur"></span>
+    </div>
+    <div class="progression" id="jeu-progression"></div>
+    <div class="carte">
+      <div class="consigne" id="jeu-consigne"></div>
+      <div class="question" id="jeu-question"></div>
+      <div id="jeu-zone"></div>
+      <div id="jeu-zone-reponse" class="zone-reponse" style="display:none;">
+        <label for="jeu-reponse">Le nombre qui manque&nbsp;:</label>
+        <input id="jeu-reponse" type="text" inputmode="numeric" autocomplete="off" maxlength="6">
+      </div>
+      <div class="flash" id="jeu-flash" style="display:none;"></div>
+      <div id="jeu-retour"></div>
+      <div class="boutons-jeu">
+        <button class="btn btn-or" id="btn-memo" onclick="ouvrirMemo()" style="display:none;">💡 Mémo</button>
+        <button class="btn btn-primaire" id="btn-valider" onclick="valider()" style="display:none;">Valider ✓</button>
+        <button class="btn btn-primaire" id="btn-suivant" onclick="questionSuivante()" style="display:none;">Suivant →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== SCORE ===== -->
+  <section id="ecran-score" class="ecran">
+    <div class="carte">
+      <h2 id="score-titre">Partie terminée&nbsp;!</h2>
+      <div class="score"><span class="gros" id="score-points">0</span><span class="sur" id="score-total">/0</span></div>
+      <div class="etoiles" id="score-etoiles"></div>
+      <p id="score-message" style="text-align:center; font-weight:700;"></p>
+      <div id="score-bilan"></div>
+    </div>
+    <div class="rangee">
+      <button class="btn btn-primaire" id="btn-niveau-suivant" style="display:none;"></button>
+      <button class="btn btn-secondaire" id="btn-rejouer">🔁 Rejouer</button>
+      <button class="btn btn-ghost" onclick="ecranMenu()">Retour au menu</button>
+    </div>
+  </section>
+
+  <!-- ===== MODE PARENT : CODE ===== -->
+  <section id="ecran-parent-code" class="ecran">
+    <div class="carte">
+      <h2>👨‍👩‍👧 Mode Parent</h2>
+      <div id="pc-creation">
+        <p>Première ouverture&nbsp;: crée ton code parent (4 caractères minimum). Il protège les réglages et l’historique.</p>
+        <div class="champ-mdp"><input class="champ" type="password" id="pc-code1" placeholder="Nouveau code"><button class="oeil" data-cible="pc-code1" title="Afficher">👁️</button></div>
+        <div class="champ-mdp"><input class="champ" type="password" id="pc-code2" placeholder="Retape le code"><button class="oeil" data-cible="pc-code2" title="Afficher">👁️</button></div>
+        <button class="btn btn-primaire btn-large" onclick="creerCode()">Créer le code et entrer</button>
+      </div>
+      <div id="pc-saisie">
+        <p>Entre le code parent.</p>
+        <div class="champ-mdp"><input class="champ" type="password" id="pc-code" placeholder="Code parent"><button class="oeil" data-cible="pc-code" title="Afficher">👁️</button></div>
+        <button class="btn btn-primaire btn-large" onclick="verifierCode()">Entrer</button>
+      </div>
+      <button class="btn btn-ghost btn-large" style="margin-top:10px;" onclick="ecranJoueur()">← Revenir aux jeux</button>
+    </div>
+  </section>
+
+  <!-- ===== MODE PARENT ===== -->
+  <section id="ecran-parent" class="ecran">
+    <div class="carte">
+      <h2>👨‍👩‍👧 Mode Parent</h2>
+      <div class="onglets" id="onglets-parent">
+        <button class="onglet actif" data-p="joueurs">Joueurs</button>
+        <button class="onglet" data-p="reglages">Réglages</button>
+        <button class="onglet" data-p="historique">Historique</button>
+        <button class="onglet" data-p="analyse">Analyse</button>
+        <button class="onglet" data-p="rapport">Rapport</button>
+        <button class="onglet" data-p="donnees">Données</button>
+      </div>
+
+      <div class="panneau actif" id="p-joueurs">
+        <div class="conseil" id="note-hub" style="display:none; margin:0 0 12px;"></div>
+        <div id="liste-joueurs-parent"></div>
+        <div id="ajout-local">
+          <label class="lbl" for="nouveau-joueur">Ajouter un joueur</label>
+          <div class="rangee"><input class="champ" id="nouveau-joueur" placeholder="Prénom" style="flex:1;"><button class="btn btn-primaire btn-petit" onclick="ajouterJoueur()">Ajouter</button></div>
+        </div>
+      </div>
+
+      <div class="panneau" id="p-reglages">
+        <h3 style="margin-top:0;">Réglages par joueur</h3>
+        <p style="font-size:13px; color:var(--gris); margin:0 0 6px;">«&nbsp;Mémo&nbsp;»&nbsp;: autorise le bouton 💡 (rappel de la règle) pendant les niveaux 1 à 3. Désactivé par défaut.</p>
+        <div id="reglages-joueurs"></div>
+        <label class="lbl">Nombre de questions (niveaux 1 à 3)</label>
+        <div class="segment" id="seg-nb"></div>
+        <label class="lbl">Durée du défi éclair</label>
+        <div class="segment" id="seg-duree"></div>
+        <h3>Changer le code parent</h3>
+        <div class="champ-mdp"><input class="champ" type="password" id="nc-code1" placeholder="Nouveau code"><button class="oeil" data-cible="nc-code1" title="Afficher">👁️</button></div>
+        <div class="champ-mdp"><input class="champ" type="password" id="nc-code2" placeholder="Retape le nouveau code"><button class="oeil" data-cible="nc-code2" title="Afficher">👁️</button></div>
+        <button class="btn btn-secondaire btn-large" onclick="changerCode()">Enregistrer le nouveau code</button>
+      </div>
+
+      <div class="panneau" id="p-historique">
+        <label class="lbl" style="margin-top:0;">Filtrer par joueur</label>
+        <div class="segment" id="filtre-hist"></div>
+        <div id="liste-hist" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="panneau" id="p-analyse"><div id="zone-analyse"></div></div>
+
+      <div class="panneau" id="p-rapport">
+        <p style="font-size:13.5px; color:var(--gris); margin-top:0;">Rapport complet des exercices faits, à lire puis à transmettre à Claude pour faire évoluer l’outil.</p>
+        <textarea class="rapport" id="texte-rapport" readonly></textarea>
+        <div class="rangee" style="margin-top:10px;">
+          <button class="btn btn-secondaire btn-petit" onclick="imprimerRapport()">🖨️ Imprimer / PDF</button>
+          <button class="btn btn-secondaire btn-petit" onclick="telechargerRapport()">⬇️ Télécharger .txt</button>
+          <button class="btn btn-secondaire btn-petit" onclick="copierRapport()">📋 Copier</button>
+        </div>
+        <button class="btn btn-primaire btn-large" style="margin-top:12px;" onclick="rapportHub()">📊 Rapport détaillé (format hub, pour Claude)</button>
+      </div>
+
+      <div class="panneau" id="p-donnees">
+        <button class="btn btn-secondaire btn-large" onclick="exporterDonnees()">📤 Exporter les données (JSON)</button>
+        <button class="btn btn-secondaire btn-large" style="margin-top:10px;" onclick="document.getElementById('fichier-import').click()">📥 Importer des données (JSON)</button>
+        <input type="file" id="fichier-import" accept=".json,application/json" style="display:none;">
+        <button class="btn btn-danger btn-large" style="margin-top:22px;" onclick="reinitialiser()">🗑️ Réinitialiser toutes les données</button>
+      </div>
+    </div>
+    <button class="btn btn-ghost btn-large" onclick="ecranJoueur()">← Quitter le Mode Parent</button>
+  </section>
+
+  <footer class="pied">Les fractions et le nombre 1 · v1.1 · données enregistrées sur cet appareil uniquement</footer>
+</div>
+
+<div class="voile" id="voile"><div class="modale" id="modale"></div></div>
+<div id="toast"></div>
+<div id="zone-impression"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   CONSTANTES
+   ============================================================ */
+const VERSION = "v1.1";
+const NB = " ";
+const CLES = {J:"frac1_v1_joueurs", S:"frac1_v1_sessions", C:"frac1_v1_code", R:"frac1_v1_reglages"};
+const NOMS_NIVEAU = {1:"Le bon panier", 2:"Le bon signe", 3:"Je fabrique", 4:"Défi éclair"};
+const CATS = ["inf","egal","sup"];
+const SYMB = {inf:"<", egal:"=", sup:">"};
+const MOT = {inf:"plus petite que 1", egal:"égale à 1", sup:"plus grande que 1"};
+const LIB_ERR = {
+  inf:"Fraction plus petite que 1 mal reconnue",
+  egal:"Fraction égale à 1 mal reconnue",
+  sup:"Fraction plus grande que 1 mal reconnue",
+  fab_inf:"Fabriquer une fraction plus petite que 1",
+  fab_egal:"Fabriquer une fraction égale à 1",
+  fab_sup:"Fabriquer une fraction plus grande que 1"
+};
+const CONSEILS = {
+  inf:"Faire dire à voix haute : « le nombre du haut est plus petit que celui du bas, donc je prends moins de parts que l’unité ». Relire la règle avec les bandes.",
+  egal:"Montrer qu’avec autant de parts en haut qu’en bas, on a pris l’unité entière (exemple : 4 quarts de pizza = 1 pizza).",
+  sup:"Insister : si le haut est plus grand que le bas, il faut une deuxième unité. Dessiner 7/4 avec deux bandes de 4 cases.",
+  fab_inf:"Lui demander : « quel nombre est plus petit que le dénominateur ? ». Partir d’un petit dénominateur (5, 6).",
+  fab_egal:"Rappeler qu’une fraction égale à 1 a le même nombre en haut et en bas.",
+  fab_sup:"Lui demander : « quel nombre est plus grand que le dénominateur ? ». Vérifier qu’il sait où se trouve le dénominateur."
+};
+
+/* ============================================================
+   OUTILS
+   ============================================================ */
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function rnd(a,b){ return a + Math.floor(Math.random()*(b-a+1)); }
+function melanger(t){ const a=t.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function deux(n){ return (n<10?"0":"") + n; }
+/* Dates en heure locale (jamais toISOString) */
+function fmtDate(ts){ const d=new Date(ts); return deux(d.getDate())+"/"+deux(d.getMonth()+1)+"/"+d.getFullYear()+" à "+deux(d.getHours())+"h"+deux(d.getMinutes()); }
+function dateLocale(ts){ const d=new Date(ts); return d.getFullYear()+"-"+deux(d.getMonth()+1)+"-"+deux(d.getDate()); }
+function fmtNb(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, NB); }
+function htmlFrac(n, d, cls){
+  return "<span class='frac"+(cls ? " "+cls : "")+"'><span class='num'>"+(n === null ? "<span class='trou'>?</span>" : fmtNb(n))+"</span><span class='den'>"+(d === null ? "<span class='trou'>?</span>" : fmtNb(d))+"</span></span>";
+}
+function texteFrac(n, d){ return (n === null ? "?" : fmtNb(n)) + "/" + (d === null ? "?" : fmtNb(d)); }
+function categorie(n, d){ return n < d ? "inf" : (n === d ? "egal" : "sup"); }
+
+function lire(k, def){ try{ const v = JSON.parse(localStorage.getItem(k)); return v == null ? def : v; }catch(e){ return def; } }
+function ecrire(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){ toast("Enregistrement impossible sur cet appareil.", "erreur"); } }
+function joueurs(){ return lire(CLES.J, []); }
+function sessions(){ return lire(CLES.S, []); }
+function reglages(){ return Object.assign({nbQuestions:8, dureeDefi:60}, lire(CLES.R, {})); }
+function joueurCourant(){ return joueurs().find(j => j.nom === ETAT.joueur) || {nom:ETAT.joueur || "", aide:false}; }
+
+let ETAT = { joueur:null, filtreHist:"__tous__", apresCode:null };
+
+/* ============================================================
+   JOUEURS CENTRALISÉS (hub-commun.js v1.3 : HubJoueur)
+   L’enfant choisi sur l’accueil du hub est créé ici s’il n’existe pas, puis utilisé directement.
+   Le lien est gardé par l’identifiant du hub (hubId) : un changement de prénom dans le hub suit.
+   ============================================================ */
+function joueurHub(){ try{ return (window.HubJoueur && window.HubJoueur.actif()) || null; }catch(e){ return null; } }
+function gereParHub(){ try{ return !!(window.HubJoueur && window.HubJoueur.liste().length); }catch(e){ return false; } }
+function synchroJoueurHub(){
+  const h = joueurHub();
+  if(!h) return null;
+  const js = joueurs();
+  let j = js.find(x => x.hubId === h.id) || js.find(x => !x.hubId && x.nom.toLowerCase() === h.nom.toLowerCase());
+  if(!j){ j = {nom:h.nom, aide:false, hubId:h.id}; js.push(j); }
+  else if(j.nom !== h.nom){
+    const ancien = j.nom; j.nom = h.nom;
+    ecrire(CLES.S, sessions().map(s => { if(s.joueur === ancien) s.joueur = h.nom; return s; }));
+  }
+  j.hubId = h.id;
+  ecrire(CLES.J, js);
+  ETAT.joueur = h.nom;
+  return h;
+}
+let J = null; // partie en cours
+
+/* ============================================================
+   TOAST & MODALE (pas de alert/confirm)
+   ============================================================ */
+let minuteurToast = null;
+function toast(msg, type){
+  const t = $("toast"); t.className = type || ""; t.textContent = msg; t.style.display = "block";
+  clearTimeout(minuteurToast); minuteurToast = setTimeout(() => { t.style.display = "none"; }, 3000);
+}
+function modale(titre, html, boutons){
+  const m = $("modale");
+  m.innerHTML = "<h3>"+titre+"</h3><div>"+html+"</div><div class='boutons'></div>";
+  const zb = m.querySelector(".boutons");
+  (boutons || [{txt:"Fermer", cls:"btn-primaire"}]).forEach(b => {
+    const el = document.createElement("button");
+    el.className = "btn " + (b.cls || "btn-secondaire"); el.textContent = b.txt;
+    el.onclick = () => { fermerModale(); if(b.action) b.action(); };
+    zb.appendChild(el);
+  });
+  $("voile").classList.add("actif");
+}
+function fermerModale(){ $("voile").classList.remove("actif"); }
+
+/* ============================================================
+   NAVIGATION
+   ============================================================ */
+function afficher(id){
+  document.querySelectorAll(".ecran").forEach(e => e.classList.remove("actif"));
+  $(id).classList.add("actif");
+  window.scrollTo(0,0);
+}
+function ecranJoueur(){
+  arreterChrono();
+  if(synchroJoueurHub()){ ecranMenu(); return; }
+  const js = joueurs();
+  const z = $("liste-joueurs");
+  if(!js.length){
+    z.innerHTML = "<p class='vide'>Aucun joueur pour l’instant. Demande à un parent d’ajouter ton prénom.</p>" +
+      "<button class='btn btn-primaire' id='btn-ajout-accueil'>➕ Ajouter un joueur</button>";
+    $("btn-ajout-accueil").onclick = () => { ETAT.apresCode = "ajout"; ouvrirParent(); };
+  } else {
+    z.innerHTML = js.map((j,i) => "<button class='pill' data-i='"+i+"'>"+esc(j.nom)+"</button>").join("");
+    z.querySelectorAll(".pill").forEach(b => b.onclick = () => { ETAT.joueur = js[+b.dataset.i].nom; ecranMenu(); });
+  }
+  afficher("ecran-joueur");
+}
+function ecranMenu(){
+  arreterChrono();
+  synchroJoueurHub();
+  if(!ETAT.joueur){ ecranJoueur(); return; }
+  $("menu-bonjour").textContent = "Bonjour " + ETAT.joueur + NB + "!";
+  $("btn-changer-joueur").style.display = joueurHub() ? "none" : "";
+  const ss = sessions().filter(s => s.joueur === ETAT.joueur);
+  for(let n=1;n<=4;n++){
+    const sn = ss.filter(s => s.niveau === n);
+    const el = $("best-"+n);
+    if(!sn.length){ el.style.display = "none"; continue; }
+    let txt;
+    if(n === 4){
+      const best = sn.reduce((a,s) => s.score > a.score ? s : a, sn[0]);
+      txt = "🏅 Record" + NB + ": " + best.score + " bonne" + (best.score > 1 ? "s" : "") + " réponse" + (best.score > 1 ? "s" : "");
+    } else {
+      const best = sn.reduce((a,s) => (s.score/s.total > a.score/a.total ? s : a), sn[0]);
+      txt = "🏅 Meilleur" + NB + ": " + best.score + "/" + best.total;
+    }
+    el.textContent = txt; el.style.display = "inline-block";
+  }
+  afficher("ecran-menu");
+}
+
+/* ============================================================
+   BANDES (dessin d'une fraction)
+   ============================================================ */
+function htmlBandes(n, d){
+  if(d > 12 || n > 3*d || d < 1) return "";
+  const nbBandes = Math.max(1, Math.ceil(n / d));
+  let h = "<div class='bandes'>";
+  for(let b=0;b<nbBandes;b++){
+    h += "<div class='bande-ligne'><span class='bande-nom'>unité " + (b+1) + "</span><div class='bande'>";
+    for(let p=0;p<d;p++) h += "<span class='part" + (b*d + p < n ? " pleine" : "") + "'></span>";
+    h += "</div></div>";
+  }
+  return h + "</div>";
+}
+function explication(n, d){
+  const c = categorie(n, d);
+  const N = "<strong>" + fmtNb(n) + "</strong>", D = "<strong>" + fmtNb(d) + "</strong>";
+  if(c === "inf") return "Le numérateur " + N + " est <strong>plus petit</strong> que le dénominateur " + D + "&nbsp;: on prend moins de parts qu’il n’y en a dans 1 unité. La fraction est <strong>plus petite que 1</strong>.";
+  if(c === "egal") return "Le numérateur " + N + " est <strong>égal</strong> au dénominateur " + D + "&nbsp;: on prend toutes les parts de l’unité, ni plus ni moins. La fraction est <strong>égale à 1</strong>.";
+  return "Le numérateur " + N + " est <strong>plus grand</strong> que le dénominateur " + D + "&nbsp;: on prend plus de parts qu’il n’y en a dans 1 unité, il faut en commencer une autre. La fraction est <strong>plus grande que 1</strong>.";
+}
+
+/* ============================================================
+   LA RÈGLE (leçon)
+   ============================================================ */
+function ouvrirRegle(){
+  const bloc = (cls, titre, exemples, dessin) =>
+    "<div class='regle "+cls+"'><div class='titre-r'>"+titre+"</div><div class='ex'>" +
+    exemples.map(e => "<span>"+htmlFrac(e[0], e[1])+" <span class='eg'>"+SYMB[categorie(e[0],e[1])]+NB+"1</span></span>").join("") +
+    "</div>" + htmlBandes(dessin[0], dessin[1]) + "<p style='margin:4px 0 0; font-size:13.5px; text-align:center;'>"+dessin[2]+"</p></div>";
+  $("regle-contenu").innerHTML =
+    bloc("r-egal", "1. Numérateur = dénominateur → la fraction est égale à 1",
+      [[1,1],[26,26],[375,375],[10000,10000]], [4,4,"4/4&nbsp;: les 4 parts sont coloriées, c’est l’unité entière."]) +
+    bloc("r-inf", "2. Numérateur &lt; dénominateur → la fraction est plus petite que 1",
+      [[1,3],[6,7],[9,12],[11,25]], [2,5,"2/5&nbsp;: il manque des parts pour faire l’unité entière."]) +
+    bloc("r-sup", "3. Numérateur &gt; dénominateur → la fraction est plus grande que 1",
+      [[3,2],[7,2],[375,26],[1084,1083]], [7,4,"7/4&nbsp;: une unité entière ne suffit pas, il en faut une deuxième."]);
+  afficher("ecran-regle");
+}
+function ouvrirMemo(){
+  modale("💡 Mémo",
+    "<p style='margin-top:0;'>Je compare le nombre du <strong>haut</strong> (numérateur) et le nombre du <strong>bas</strong> (dénominateur)&nbsp;:</p>" +
+    "<p>• haut <strong>=</strong> bas → égale à 1<br>• haut <strong>plus petit</strong> que bas → plus petite que 1<br>• haut <strong>plus grand</strong> que bas → plus grande que 1</p>" +
+    "<div class='moyen-memo'>🐊 La bouche du crocodile s’ouvre toujours vers le plus grand&nbsp;: 3/4 &lt; 1 et 5/4 &gt; 1</div>");
+}
+
+/* ============================================================
+   GÉNÉRATION DES FRACTIONS
+   taille : "petit" (dénominateur 2 à 12), "moyen" (10 à 99), "grand" (100 à 20 000)
+   ============================================================ */
+function grandNombre(){
+  const ch = rnd(3,5); const min = Math.pow(10, ch-1);
+  return rnd(min, Math.min(20000, min*10 - 1));
+}
+function genFraction(cat, taille){
+  let d;
+  if(taille === "petit") d = rnd(2,12);
+  else if(taille === "moyen") d = rnd(10,99);
+  else d = grandNombre();
+  let n;
+  if(cat === "egal") n = d;
+  else if(cat === "inf"){
+    if(taille !== "petit" && Math.random() < 0.45) n = d - rnd(1, Math.min(9, d-1)); // piège : très proche
+    else n = rnd(1, d-1);
+  } else {
+    if(taille === "petit") n = rnd(d+1, 2*d+2);
+    else if(Math.random() < 0.45) n = d + rnd(1,9); // piège : très proche
+    else n = d + rnd(1, d);
+  }
+  return {n, d, cat};
+}
+/* Série équilibrée de fractions sans doublon */
+function serie(nb, tailles){
+  const cats = [];
+  while(cats.length < nb) cats.push.apply(cats, melanger(CATS));
+  const liste = melanger(cats.slice(0, nb));
+  const vues = new Set(); const res = [];
+  liste.forEach((c,k) => {
+    let f, garde = 0;
+    do { f = genFraction(c, tailles[k % tailles.length]); } while(vues.has(f.n+"/"+f.d) && garde++ < 50);
+    vues.add(f.n+"/"+f.d); res.push(f);
+  });
+  return res;
+}
+/* Niveau 3 : une case vide (numérateur ou dénominateur) */
+function genFabrique(nb){
+  const cats = [];
+  while(cats.length < nb) cats.push.apply(cats, melanger(CATS));
+  return melanger(cats.slice(0, nb)).map(c => {
+    const inconnu = Math.random() < 0.6 ? "num" : "den";
+    const connu = Math.random() < 0.7 ? rnd(2,12) : rnd(13,60);
+    return {cat:c, inconnu, connu};
+  });
+}
+function valeursFabrique(q, x){ return q.inconnu === "num" ? {n:x, d:q.connu} : {n:q.connu, d:x}; }
+function exempleFabrique(q){
+  const k = q.connu;
+  if(q.cat === "egal") return k;
+  if(q.inconnu === "num") return q.cat === "inf" ? k - 1 : k + 1;
+  return q.cat === "inf" ? k + 1 : k - 1;
+}
+function reponsesFabrique(q){
+  const k = q.connu;
+  if(q.cat === "egal") return "exactement " + k;
+  if(q.inconnu === "num") return q.cat === "inf" ? "un nombre plus petit que " + k : "un nombre plus grand que " + k;
+  return q.cat === "inf" ? "un nombre plus grand que " + k : "un nombre plus petit que " + k + " (mais pas 0)";
+}
+
+/* ============================================================
+   PARTIE
+   ============================================================ */
+function lancer(niveau){
+  const r = reglages();
+  J = {niveau, i:0, resultats:[], questions:[], debut:Date.now(), finChrono:0};
+  if(niveau === 1){
+    const n = r.nbQuestions; const t = [];
+    for(let k=0;k<n;k++) t.push(k < Math.ceil(n*0.6) ? "petit" : "moyen");
+    const s = serie(n, t);
+    // petites fractions d'abord, puis les plus grandes
+    J.questions = s.filter(f => f.d <= 12).concat(s.filter(f => f.d > 12));
+  } else if(niveau === 2){
+    J.questions = serie(r.nbQuestions, ["moyen","grand","petit","grand"]);
+  } else if(niveau === 3){
+    J.questions = genFabrique(r.nbQuestions);
+  } else {
+    J.questions = [];
+  }
+  afficher("ecran-jeu");
+  if(niveau === 4) demarrerDefi();
+  else preparerQuestion();
+}
+function Q(){ return J.questions[J.i]; }
+function preparerQuestion(){
+  Object.assign(J, {termine:false, retour:null, choix:null, essais:0, erreurs:[], debutQ:Date.now(), donne:""});
+  $("jeu-reponse").value = "";
+  $("jeu-reponse").disabled = false;
+  rendre();
+  if(J.niveau === 3) setTimeout(() => { try{ $("jeu-reponse").focus(); }catch(e){} }, 60);
+}
+function retour(type, html){ J.retour = {type, html}; }
+
+function rendre(){
+  const n = J.niveau;
+  $("jeu-niveau").textContent = "Niveau " + n + " · " + NOMS_NIVEAU[n];
+  $("jeu-compteur").className = "etiquette";
+  $("jeu-compteur").textContent = "Question " + (J.i+1) + "/" + J.questions.length;
+  $("jeu-progression").style.display = "flex";
+  $("jeu-progression").innerHTML = J.questions.map((x,k) => {
+    let c = "seg";
+    if(k < J.resultats.length) c += J.resultats[k].ok ? " ok" : " ko";
+    else if(k === J.i) c += " encours";
+    return "<div class='"+c+"'></div>";
+  }).join("");
+  $("btn-memo").style.display = (joueurCourant().aide && !J.termine) ? "inline-flex" : "none";
+  $("jeu-retour").innerHTML = J.retour ? "<div class='retour "+J.retour.type+"'>"+J.retour.html+"</div>" : "";
+  $("jeu-flash").style.display = "none";
+  $("btn-suivant").style.display = J.termine ? "inline-flex" : "none";
+  $("btn-suivant").textContent = (J.i === J.questions.length-1) ? "Voir mon score →" : "Suivant →";
+  if(n === 3) rendreFabrique(); else rendreTri();
+}
+
+/* ---------- Niveaux 1 et 2 : le bon panier / le bon signe ---------- */
+function htmlPaniers(avecMots, q, termine, choix){
+  return "<div class='paniers'>" + CATS.map(c => {
+    let cl = "panier p-" + c;
+    if(termine){
+      if(c === q.cat) cl += " juste";
+      else if(c === choix) cl += " faux";
+      else cl += " eteint";
+    }
+    return "<div class='"+cl+"' data-c='"+c+"'><span class='symb'>"+(avecMots ? esc(SYMB[c])+NB+"1" : esc(SYMB[c]))+"</span>" +
+      (avecMots ? "<span class='mot'>"+MOT[c]+"</span>" : "") + "</div>";
+  }).join("") + "</div>";
+}
+function rendreTri(){
+  const q = Q(); const n = J.niveau;
+  if(n === 1){
+    $("jeu-consigne").innerHTML = J.termine ? "Question terminée." : "Dans quel panier va cette fraction&nbsp;? Touche le bon panier.";
+    $("jeu-question").innerHTML = htmlFrac(q.n, q.d, "grosse");
+  } else {
+    $("jeu-consigne").innerHTML = J.termine ? "Question terminée." : "Quel signe faut-il mettre dans la case&nbsp;? Touche &lt;, = ou &gt;.";
+    $("jeu-question").innerHTML = htmlFrac(q.n, q.d, "grosse") + "<span class='case-signe'>" + (J.choix ? esc(SYMB[J.choix]) : "?") + "</span><span class='comp'>1</span>";
+  }
+  $("jeu-zone").innerHTML = htmlPaniers(n === 1, q, J.termine, J.choix);
+  $("jeu-zone-reponse").style.display = "none";
+  $("btn-valider").style.display = "none";
+  if(J.termine) return;
+  $("jeu-zone").querySelectorAll(".panier").forEach(p => p.onclick = () => choisirPanier(p.dataset.c));
+}
+function choisirPanier(c){
+  if(!J || J.termine) return;
+  const q = Q();
+  J.choix = c; J.donne = J.niveau === 1 ? MOT[c] : SYMB[c];
+  if(c === q.cat){
+    retour("ok", "✅ Bravo&nbsp;! " + htmlFrac(q.n, q.d, "moyenne") + " " + SYMB[q.cat] + NB + "1&nbsp;: elle est " + MOT[q.cat] + ".");
+  } else {
+    J.erreurs.push(q.cat);
+    retour("correction", "Pas tout à fait. " + explication(q.n, q.d) + htmlBandes(q.n, q.d) +
+      "<p style='margin:8px 0 0; text-align:center; font-size:20px;'>" + htmlFrac(q.n, q.d, "moyenne") + " <strong>" + esc(SYMB[q.cat]) + NB + "1</strong></p>");
+  }
+  terminerQuestion();
+}
+
+/* ---------- Niveau 3 : je fabrique ---------- */
+function rendreFabrique(){
+  const q = Q();
+  const sym = SYMB[q.cat];
+  $("jeu-consigne").innerHTML = J.termine ? "Question terminée." :
+    "Trouve un nombre pour remplacer le <strong>?</strong> et rendre l’écriture vraie. Écris-le, puis valide.";
+  const nAff = q.inconnu === "num" ? null : q.connu;
+  const dAff = q.inconnu === "den" ? null : q.connu;
+  $("jeu-question").innerHTML = htmlFrac(nAff, dAff, "grosse") + "<span class='comp'>" + esc(sym) + "</span><span class='comp'>1</span>";
+  $("jeu-zone").innerHTML = "";
+  $("jeu-zone-reponse").style.display = "flex";
+  $("jeu-reponse").disabled = J.termine;
+  $("btn-valider").style.display = J.termine ? "none" : "inline-flex";
+}
+function validerFabrique(){
+  const q = Q();
+  const brut = $("jeu-reponse").value.replace(/[\s  ]/g, "");
+  if(!brut){ toast("Écris un nombre avant de valider."); return; }
+  if(!/^\d+$/.test(brut)){ toast("Écris seulement des chiffres."); return; }
+  const x = parseInt(brut, 10);
+  if(q.inconnu === "den" && x === 0){ toast("Le dénominateur ne peut pas être 0\u00a0: on ne partage pas une unité en 0 part."); return; }
+  const v = valeursFabrique(q, x);
+  J.essais++; J.donne = String(x);
+  if(categorie(v.n, v.d) === q.cat){
+    retour("ok", (J.essais === 1 ? "✅ Exact&nbsp;! " : "✔️ C’est juste maintenant&nbsp;! ") + htmlFrac(v.n, v.d, "moyenne") + " " + SYMB[q.cat] + NB + "1. " + explication(v.n, v.d));
+    if(J.essais > 1) J.erreurs.push("fab_" + q.cat);
+    return terminerQuestion();
+  }
+  if(J.essais === 1){
+    const place = q.inconnu === "num" ? "le numérateur (en haut)" : "le dénominateur (en bas)";
+    retour("indice", "Pas encore&nbsp;: avec " + x + ", on obtient " + htmlFrac(v.n, v.d, "moyenne") + " qui est " + MOT[categorie(v.n, v.d)] + ".<br>" +
+      "Le ? est " + place + ". Pour que la fraction soit <strong>" + MOT[q.cat] + "</strong>, comment doivent être le nombre du haut et le nombre du bas&nbsp;?");
+    $("jeu-reponse").value = "";
+    rendre();
+    setTimeout(() => { try{ $("jeu-reponse").focus(); }catch(e){} }, 60);
+    return;
+  }
+  J.erreurs.push("fab_" + q.cat);
+  const ex = exempleFabrique(q); const ve = valeursFabrique(q, ex);
+  retour("correction", "Il fallait " + reponsesFabrique(q) + ". Par exemple&nbsp;: " + htmlFrac(ve.n, ve.d, "moyenne") + " " + SYMB[q.cat] + NB + "1.<br>" + explication(ve.n, ve.d) + htmlBandes(ve.n, ve.d));
+  terminerQuestion();
+}
+
+function valider(){
+  if(!J || J.termine) return;
+  if(J.niveau === 3) validerFabrique();
+}
+function terminerQuestion(){
+  const q = Q();
+  J.termine = true;
+  let texte, attendu;
+  if(J.niveau === 3){
+    const sym = SYMB[q.cat];
+    texte = (q.inconnu === "num" ? "?/" + q.connu : q.connu + "/?") + " " + sym + " 1";
+    attendu = reponsesFabrique(q);
+  } else {
+    texte = texteFrac(q.n, q.d) + (J.niveau === 2 ? " … 1" : "");
+    attendu = J.niveau === 2 ? SYMB[q.cat] : MOT[q.cat];
+  }
+  J.resultats.push({texte, attendu, donne:J.donne, ok:J.erreurs.length === 0, erreurs:J.erreurs.slice(),
+    cat:q.cat, tempsSec:Math.round((Date.now() - J.debutQ)/1000), essais:J.essais || 1});
+  rendre();
+}
+function questionSuivante(){
+  if(J.i < J.questions.length - 1){ J.i++; preparerQuestion(); }
+  else finirPartie();
+}
+
+/* ---------- Niveau 4 : défi éclair ---------- */
+let minuteurChrono = null;
+function arreterChrono(){ if(minuteurChrono){ clearInterval(minuteurChrono); minuteurChrono = null; } }
+function demarrerDefi(){
+  const r = reglages();
+  J.finChrono = Date.now() + r.dureeDefi * 1000;
+  J.vues = new Set();
+  $("jeu-progression").style.display = "none";
+  $("jeu-retour").innerHTML = "";
+  $("btn-memo").style.display = "none";
+  $("btn-valider").style.display = "none";
+  $("btn-suivant").style.display = "none";
+  $("jeu-zone-reponse").style.display = "none";
+  $("jeu-niveau").textContent = "Niveau 4 · Défi éclair";
+  questionDefi();
+  majChrono();
+  arreterChrono();
+  minuteurChrono = setInterval(majChrono, 250);
+}
+function questionDefi(){
+  const tailles = ["petit","moyen","grand"];
+  let f, garde = 0;
+  do { f = genFraction(CATS[rnd(0,2)], tailles[rnd(0,2)]); } while(J.vues.has(f.n+"/"+f.d) && garde++ < 50);
+  J.vues.add(f.n+"/"+f.d);
+  J.questions.push(f); J.i = J.questions.length - 1; J.debutQ = Date.now();
+  $("jeu-consigne").innerHTML = "Vite&nbsp;! Touche &lt;, = ou &gt;.";
+  $("jeu-question").innerHTML = htmlFrac(f.n, f.d, "grosse") + "<span class='case-signe'>?</span><span class='comp'>1</span>";
+  $("jeu-zone").innerHTML = htmlPaniers(false, f, false, null);
+  $("jeu-zone").querySelectorAll(".panier").forEach(p => p.onclick = () => repondreDefi(p.dataset.c));
+}
+function repondreDefi(c){
+  if(!J || J.niveau !== 4 || Date.now() >= J.finChrono) return;
+  const q = Q(); const ok = c === q.cat;
+  J.resultats.push({texte:texteFrac(q.n, q.d) + " … 1", attendu:SYMB[q.cat], donne:SYMB[c], ok,
+    erreurs: ok ? [] : [q.cat], cat:q.cat, tempsSec:Math.round((Date.now() - J.debutQ)/1000), essais:1});
+  const fl = $("jeu-flash");
+  fl.style.display = "block";
+  fl.className = "flash " + (ok ? "ok" : "ko");
+  fl.innerHTML = ok ? "✅ Oui&nbsp;!" : "🔸 C’était " + texteFrac(q.n, q.d) + " " + esc(SYMB[q.cat]) + " 1";
+  const bonnes = J.resultats.filter(r => r.ok).length;
+  $("jeu-compteur").textContent = "⭐ " + bonnes;
+  questionDefi();
+  majChrono();
+}
+function majChrono(){
+  if(!J || J.niveau !== 4) { arreterChrono(); return; }
+  const reste = Math.max(0, Math.ceil((J.finChrono - Date.now())/1000));
+  const el = $("jeu-niveau");
+  el.textContent = "⏱️ " + reste + " s";
+  el.className = "etiquette chrono" + (reste <= 10 ? " urgent" : "");
+  const bonnes = J.resultats.filter(r => r.ok).length;
+  $("jeu-compteur").className = "etiquette";
+  $("jeu-compteur").textContent = "⭐ " + bonnes;
+  if(reste <= 0){
+    arreterChrono();
+    if(J.questions.length > J.resultats.length) J.questions.pop(); // question non répondue
+    $("jeu-niveau").className = "etiquette";
+    finirPartie();
+  }
+}
+
+/* ---------- Fin de partie ---------- */
+function quitterPartie(){
+  modale("Arrêter la partie" + NB + "?", "<p>Cette partie ne sera pas enregistrée.</p>", [
+    {txt:"Continuer à jouer", cls:"btn-secondaire"},
+    {txt:"Arrêter", cls:"btn-primaire", action:() => { arreterChrono(); J = null; ecranMenu(); }}
+  ]);
+}
+const LIB_COMP = {inf:"Reconnaître une fraction plus petite que 1", egal:"Reconnaître une fraction égale à 1", sup:"Reconnaître une fraction plus grande que 1"};
+function passageHub(s){
+  const comp = {};
+  (s.details || []).forEach(d => {
+    const cle = (s.niveau === 3 ? "fab_" : "") + d.cat;
+    const label = s.niveau === 3 ? LIB_ERR["fab_" + d.cat] : LIB_COMP[d.cat];
+    comp[cle] = comp[cle] || {label, ok:0, n:0}; comp[cle].n++; if(d.ok) comp[cle].ok++;
+  });
+  return {outil:"fractions-et-1", titre:"Les fractions et le nombre 1", version:s.version || VERSION,
+    joueur:s.joueur, score:s.score, total:s.total, dureeSec:s.dureeSec, niveau:s.niveau,
+    competences:Object.keys(comp).map(k => comp[k]),
+    aRevoir:(s.details || []).map((d,k) => ({d,k})).filter(x => !x.d.ok).map(x => ({q:x.k+1, texte:x.d.texte, correction:"Réponse attendue" + NB + ": " + x.d.attendu})),
+    questions:(s.details || []).map((d,k) => ({n:k+1, ref:"niv"+s.niveau+"-"+d.texte, comp:"niv"+s.niveau, compLabel:"Niveau "+s.niveau+" · "+NOMS_NIVEAU[s.niveau],
+      type:s.niveau === 3 ? "production" : "qcm", enonce:d.texte, reponse:d.donne || "", attendu:d.attendu, ok:d.ok,
+      tempsSec:d.tempsSec, indice:(d.essais || 1) > 1, erreurs:(d.erreurs || []).map(e => LIB_ERR[e])}))};
+}
+function finirPartie(){
+  arreterChrono();
+  const niv = J.niveau;
+  const score = J.resultats.filter(r => r.ok).length, total = J.resultats.length;
+  const ts = Date.now();
+  const session = {joueur:ETAT.joueur, ts, date:dateLocale(ts), niveau:niv, score, total, version:VERSION,
+    dureeSec:Math.round((ts - J.debut)/1000), details:J.resultats};
+  if(total > 0){
+    const ss = sessions(); ss.push(session); ecrire(CLES.S, ss);
+    try{ if(window.HubHistorique && typeof window.HubHistorique.enregistrer === "function") window.HubHistorique.enregistrer(passageHub(session)); }
+    catch(e){ console.warn("Historique du hub indisponible", e); }
+  }
+  $("score-points").textContent = score;
+  $("score-total").textContent = niv === 4 ? " bonne" + (score > 1 ? "s" : "") + " réponse" + (score > 1 ? "s" : "") : "/" + total;
+  $("score-titre").innerHTML = niv === 4 ? "⏱️ Temps écoulé&nbsp;!" : "Partie terminée&nbsp;!";
+  $("score-etoiles").textContent = niv === 4 ? (total ? total + " réponse" + (total > 1 ? "s" : "") + " données, " + (total - score) + " erreur" + (total - score > 1 ? "s" : "") : "Aucune réponse donnée.") : J.resultats.map(r => r.ok ? "⭐" : "☆").join("");
+  $("score-etoiles").style.fontSize = niv === 4 ? "15px" : "";
+  let msg;
+  if(niv === 4){
+    const anciens = sessions().filter(s => s.joueur === ETAT.joueur && s.niveau === 4 && s.ts !== ts);
+    const record = anciens.reduce((m,s) => Math.max(m, s.score), 0);
+    msg = score > record && score > 0 ? "🏆 Nouveau record" + NB + "!" : (score >= 15 ? "Rapide comme l’éclair" + NB + "!" : "Rejoue pour battre ton record (" + record + ")" + NB + "!");
+  } else {
+    const taux = total ? score/total : 0;
+    msg = taux === 1 ? "Champion" + NB + "! Tu sais comparer une fraction à 1." :
+      taux >= 0.7 ? "Très bien" + NB + "! Encore un petit effort et c’est parfait." :
+      taux >= 0.4 ? "C’est en bonne voie. Rejoue pour progresser" + NB + "!" :
+      "Pas grave" + NB + "! Relis la règle, puis réessaie.";
+  }
+  $("score-message").textContent = msg;
+  const aMontrer = niv === 4 ? J.resultats.filter(r => !r.ok) : J.resultats;
+  $("score-bilan").innerHTML = (niv === 4 && aMontrer.length ? "<p style='font-weight:700; margin:6px 0;'>À revoir" + NB + ":</p>" : "") +
+    aMontrer.map(r => "<div class='ligne-bilan'><span>"+esc(r.texte)+"</span><span>"+(r.ok ? "✅" : "🔸 " + esc(r.attendu))+"</span></div>").join("");
+  const bs = $("btn-niveau-suivant");
+  if(niv < 4 && total && score === total){ bs.style.display = "inline-flex"; bs.textContent = "Niveau " + (niv+1) + " →"; bs.onclick = () => lancer(niv+1); }
+  else bs.style.display = "none";
+  $("btn-rejouer").onclick = () => lancer(niv);
+  J = null;
+  afficher("ecran-score");
+}
+
+/* ============================================================
+   FICHE DE RÉVISION IMPRIMABLE
+   ============================================================ */
+function imprimerFiche(){
+  const j = joueurCourant();
+  // Exercice 1 : 9 fractions à ranger (3 de chaque)
+  const ex1 = serie(9, ["petit","petit","moyen"]);
+  // Exercice 2 : 8 signes à compléter, dont des grands nombres
+  const ex2 = serie(8, ["petit","moyen","grand","grand"]);
+  // Exercice 3 : 6 nombres à trouver
+  const ex3 = genFabrique(6).map(q => Object.assign(q, {connu: rnd(2,15)}));
+  // Exercice 4 : vrai ou faux
+  const vfBase = [
+    {f:genFraction("egal","moyen"), s:"=", vrai:true},
+    {f:genFraction("inf","petit"), s:">", vrai:false},
+    {f:genFraction("sup","grand"), s:">", vrai:true},
+    {f:genFraction("inf","moyen"), s:"=", vrai:false},
+    {f:genFraction("sup","petit"), s:"<", vrai:false}
+  ];
+  const vf = melanger(vfBase);
+  const nom = esc(j.nom || "");
+  let h = "<h1>🍕 Les fractions et le nombre 1 — Fiche de révision</h1>" +
+    "<div class='entete'><span>Prénom" + NB + ": " + (nom || "....................") + "</span><span>Date" + NB + ": ....................</span></div>";
+  h += "<div class='retenir'><strong>Je retiens</strong> — je compare le numérateur (en haut) et le dénominateur (en bas)." +
+    "<div class='ligne-r'><span class='txt'>Numérateur <strong>=</strong> dénominateur → la fraction est <strong>égale à 1</strong>.<br>Exemple" + NB + ": " + htmlFrac(26,26) + " = 1</span>" + htmlBandes(4,4) + "</div>" +
+    "<div class='ligne-r'><span class='txt'>Numérateur <strong>&lt;</strong> dénominateur → la fraction est <strong>plus petite que 1</strong>.<br>Exemple" + NB + ": " + htmlFrac(6,7) + " &lt; 1</span>" + htmlBandes(2,5) + "</div>" +
+    "<div class='ligne-r'><span class='txt'>Numérateur <strong>&gt;</strong> dénominateur → la fraction est <strong>plus grande que 1</strong>.<br>Exemple" + NB + ": " + htmlFrac(7,4) + " &gt; 1</span>" + htmlBandes(7,4) + "</div></div>";
+
+  h += "<div class='exo'><h2>Exercice 1 — Range chaque fraction dans la bonne colonne.</h2><div class='liste-frac'>" +
+    ex1.map(f => htmlFrac(f.n, f.d)).join("") + "</div>" +
+    "<table class='colonnes'><tr><th>plus petite que 1</th><th>égale à 1</th><th>plus grande que 1</th></tr><tr><td></td><td></td><td></td></tr></table></div>";
+
+  h += "<div class='exo'><h2>Exercice 2 — Complète avec &lt;, = ou &gt;.</h2><div class='grille-items'>" +
+    ex2.map((f,k) => "<div class='item'>" + (k+1) + ")" + NB + htmlFrac(f.n, f.d) + " <span class='boite'></span> 1</div>").join("") + "</div></div>";
+
+  h += "<div class='exo'><h2>Exercice 3 — Écris un nombre dans la case pour que ce soit vrai.</h2><div class='grille-items'>" +
+    ex3.map((q,k) => "<div class='item'>" + (k+1) + ")" + NB + htmlFrac(q.inconnu === "num" ? null : q.connu, q.inconnu === "den" ? null : q.connu).replace(/<span class='trou'>\?<\/span>/, "<span class='boite'></span>") + " " + esc(SYMB[q.cat]) + " 1</div>").join("") + "</div></div>";
+
+  h += "<div class='exo'><h2>Exercice 4 — Vrai ou faux&nbsp;? Entoure la bonne réponse.</h2><table class='vf'>" +
+    vf.map((v,k) => "<tr><td>" + (k+1) + ")" + NB + htmlFrac(v.f.n, v.f.d) + " " + esc(v.s) + " 1</td><td>VRAI" + NB + NB + NB + "—" + NB + NB + NB + "FAUX</td></tr>").join("") + "</table></div>";
+
+  // Corrigé
+  h += "<div class='saut'></div><h1>Corrigé</h1>";
+  const parCat = c => ex1.filter(f => f.cat === c).map(f => texteFrac(f.n, f.d)).join(NB + ";" + NB + " ") || "—";
+  h += "<h2>Exercice 1</h2><table class='colonnes'><tr><th>plus petite que 1</th><th>égale à 1</th><th>plus grande que 1</th></tr><tr><td style='height:auto;'>" +
+    parCat("inf") + "</td><td style='height:auto;'>" + parCat("egal") + "</td><td style='height:auto;'>" + parCat("sup") + "</td></tr></table>";
+  h += "<h2>Exercice 2</h2><div class='grille-items'>" + ex2.map((f,k) => "<div class='item'>" + (k+1) + ")" + NB + htmlFrac(f.n, f.d) + " <span class='boite'>" + esc(SYMB[f.cat]) + "</span> 1</div>").join("") + "</div>";
+  h += "<h2>Exercice 3</h2><p style='margin:0 0 6px;'>Plusieurs réponses sont possibles quand il n’y a pas de signe =" + NB + ": en voici une.</p><div class='grille-items'>" +
+    ex3.map((q,k) => { const x = exempleFabrique(q); const v = valeursFabrique(q, x);
+      return "<div class='item'>" + (k+1) + ")" + NB + htmlFrac(v.n, v.d) + " " + esc(SYMB[q.cat]) + " 1 <span style='font-size:12px;'>(" + reponsesFabrique(q) + ")</span></div>"; }).join("") + "</div>";
+  h += "<h2>Exercice 4</h2><table class='vf'>" + vf.map((v,k) => "<tr><td>" + (k+1) + ")" + NB + htmlFrac(v.f.n, v.f.d) + " " + esc(v.s) + " 1</td><td><strong>" + (v.vrai ? "VRAI" : "FAUX") + "</strong>" +
+    (v.vrai ? "" : " — c’est " + htmlFrac(v.f.n, v.f.d) + " " + esc(SYMB[v.f.cat]) + " 1") + "</td></tr>").join("") + "</table>";
+
+  $("zone-impression").innerHTML = h;
+  lancerImpression();
+}
+function lancerImpression(){
+  try{ window.print(); }
+  catch(e){ toast("Impression impossible ici : ouvre la page dans ton navigateur.", "erreur"); }
+}
+
+/* ============================================================
+   MODE PARENT
+   ============================================================ */
+function ouvrirParent(){
+  arreterChrono();
+  const existe = !!localStorage.getItem(CLES.C);
+  $("pc-creation").style.display = existe ? "none" : "block";
+  $("pc-saisie").style.display = existe ? "block" : "none";
+  ["pc-code","pc-code1","pc-code2"].forEach(id => { $(id).value = ""; $(id).type = "password"; });
+  afficher("ecran-parent-code");
+  setTimeout(() => { try{ $(existe ? "pc-code" : "pc-code1").focus(); }catch(e){} }, 60);
+}
+function creerCode(){
+  const a = $("pc-code1").value.trim(), b = $("pc-code2").value.trim();
+  if(a.length < 4){ toast("Le code doit faire au moins 4 caractères.", "erreur"); return; }
+  if(a !== b){ toast("Les deux codes ne sont pas identiques.", "erreur"); return; }
+  localStorage.setItem(CLES.C, a);
+  toast("Code parent créé.", "succes");
+  entrerParent();
+}
+function verifierCode(){
+  if($("pc-code").value.trim() === localStorage.getItem(CLES.C)) entrerParent();
+  else toast("Code incorrect.", "erreur");
+}
+function entrerParent(){
+  afficher("ecran-parent"); ongletParent("joueurs");
+  if(ETAT.apresCode === "ajout" || !joueurs().length) setTimeout(() => $("nouveau-joueur").focus(), 80);
+  ETAT.apresCode = null;
+}
+function ongletParent(p){
+  document.querySelectorAll("#onglets-parent .onglet").forEach(o => o.classList.toggle("actif", o.dataset.p === p));
+  document.querySelectorAll(".panneau").forEach(x => x.classList.remove("actif"));
+  $("p-"+p).classList.add("actif");
+  ({joueurs:rendreJoueursParent, reglages:rendreReglages, historique:rendreHistorique, analyse:rendreAnalyse, rapport:rendreRapport, donnees:()=>{}})[p]();
+}
+function rendreJoueursParent(){
+  const js = joueurs(); const z = $("liste-joueurs-parent");
+  const hub = gereParHub(), h = joueurHub();
+  $("note-hub").style.display = hub ? "block" : "none";
+  $("ajout-local").style.display = hub ? "none" : "block";
+  if(hub){
+    $("note-hub").innerHTML = "🔗 Les joueurs se gèrent dans l’accueil du hub (Mode Parent → 👥 Joueurs et jeux). Ils arrivent ici tout seuls." +
+      (h ? "<br>Joueur actuel" + NB + ": <strong>" + esc(h.nom) + "</strong>" : "");
+  }
+  if(!js.length){ z.innerHTML = "<p class='vide'>Aucun joueur. Ajoute un prénom ci-dessous.</p>"; return; }
+  z.innerHTML = js.map((j,i) => "<div class='ligne-joueur'><span class='nom'>"+esc(j.nom)+"</span>" +
+    (j.hubId && hub ? "<span class='pastille'>🔗 hub</span>" :
+    "<button class='btn btn-secondaire btn-petit' data-ren='"+i+"'>✏️ Renommer</button>" +
+    "<button class='btn btn-secondaire btn-petit' data-sup='"+i+"'>🗑️ Supprimer</button>") + "</div>").join("");
+  z.querySelectorAll("[data-ren]").forEach(b => b.onclick = () => renommerJoueur(+b.dataset.ren));
+  z.querySelectorAll("[data-sup]").forEach(b => b.onclick = () => supprimerJoueur(+b.dataset.sup));
+}
+function ajouterJoueur(){
+  const nom = $("nouveau-joueur").value.trim();
+  if(!nom){ toast("Écris un prénom.", "erreur"); return; }
+  const js = joueurs();
+  if(js.some(j => j.nom.toLowerCase() === nom.toLowerCase())){ toast("Ce joueur existe déjà.", "erreur"); return; }
+  js.push({nom, aide:false}); ecrire(CLES.J, js);
+  $("nouveau-joueur").value = ""; rendreJoueursParent(); toast(nom + " a été ajouté. Tu peux en ajouter un autre.", "succes");
+  $("nouveau-joueur").focus();
+}
+function renommerJoueur(i){
+  const ancien = joueurs()[i].nom;
+  modale("Renommer " + esc(ancien), "<input class='champ' id='champ-renommer' value='"+esc(ancien)+"'>", [
+    {txt:"Annuler"},
+    {txt:"Enregistrer", cls:"btn-primaire", action:() => {
+      const nv = ($("champ-renommer") ? $("champ-renommer").value : "").trim();
+      if(!nv || nv === ancien) return;
+      const liste = joueurs();
+      if(liste.some((j,k) => k !== i && j.nom.toLowerCase() === nv.toLowerCase())){ toast("Ce prénom existe déjà.", "erreur"); return; }
+      liste[i].nom = nv; ecrire(CLES.J, liste);
+      ecrire(CLES.S, sessions().map(s => { if(s.joueur === ancien) s.joueur = nv; return s; }));
+      if(ETAT.joueur === ancien) ETAT.joueur = nv;
+      rendreJoueursParent(); toast("Joueur renommé.", "succes");
+    }}
+  ]);
+  const champ = $("champ-renommer");
+  champ.focus(); champ.select();
+  champ.addEventListener("keydown", ev => { if(ev.key === "Enter"){ const b = $("modale").querySelector(".btn-primaire"); if(b) b.click(); } });
+}
+function supprimerJoueur(i){
+  const nom = joueurs()[i].nom;
+  modale("Supprimer " + esc(nom) + NB + "?", "<p>Le joueur et tout son historique seront supprimés définitivement.</p>", [
+    {txt:"Annuler"},
+    {txt:"Supprimer", cls:"btn-danger", action:() => {
+      ecrire(CLES.J, joueurs().filter(j => j.nom !== nom));
+      ecrire(CLES.S, sessions().filter(s => s.joueur !== nom));
+      if(ETAT.joueur === nom) ETAT.joueur = null;
+      rendreJoueursParent(); toast(nom + " a été supprimé.", "succes");
+    }}
+  ]);
+}
+function rendreReglages(){
+  const js = joueurs(); const z = $("reglages-joueurs");
+  z.innerHTML = js.length ? js.map((j,i) => "<div class='ligne-joueur'><span class='nom'>"+esc(j.nom)+"</span>" +
+    "<span class='interrupteur' data-i='"+i+"' data-k='aide'><span class='toggle"+(j.aide?" on":"")+"'></span>Mémo</span></div>").join("")
+    : "<p class='vide'>Aucun joueur.</p>";
+  z.querySelectorAll(".interrupteur").forEach(el => el.onclick = () => {
+    const liste = joueurs(); const j = liste[+el.dataset.i]; j[el.dataset.k] = !j[el.dataset.k];
+    ecrire(CLES.J, liste); rendreReglages();
+  });
+  const r = reglages();
+  $("seg-nb").innerHTML = [6,8,10,12].map(n => "<button class='"+(r.nbQuestions===n?"actif":"")+"' data-n='"+n+"'>"+n+"</button>").join("");
+  $("seg-nb").querySelectorAll("button").forEach(b => b.onclick = () => { const rr = reglages(); rr.nbQuestions = +b.dataset.n; ecrire(CLES.R, rr); rendreReglages(); });
+  $("seg-duree").innerHTML = [45,60,90].map(n => "<button class='"+(r.dureeDefi===n?"actif":"")+"' data-n='"+n+"'>"+n+NB+"s</button>").join("");
+  $("seg-duree").querySelectorAll("button").forEach(b => b.onclick = () => { const rr = reglages(); rr.dureeDefi = +b.dataset.n; ecrire(CLES.R, rr); rendreReglages(); });
+}
+function changerCode(){
+  const a = $("nc-code1").value.trim(), b = $("nc-code2").value.trim();
+  if(a.length < 4){ toast("Le code doit faire au moins 4 caractères.", "erreur"); return; }
+  if(a !== b){ toast("Les deux codes ne sont pas identiques.", "erreur"); return; }
+  localStorage.setItem(CLES.C, a); $("nc-code1").value = ""; $("nc-code2").value = "";
+  toast("Nouveau code enregistré.", "succes");
+}
+function classePastille(t){ return t >= 0.8 ? "bien" : (t >= 0.5 ? "moyen" : "faible"); }
+function libScore(s){ return s.niveau === 4 ? s.score + " bonne(s) sur " + s.total : s.score + "/" + s.total; }
+function rendreHistorique(){
+  const ss = sessions().slice().sort((a,b) => b.ts - a.ts);
+  const noms = Array.from(new Set(joueurs().map(j => j.nom).concat(ss.map(s => s.joueur))));
+  if(ETAT.filtreHist !== "__tous__" && noms.indexOf(ETAT.filtreHist) < 0) ETAT.filtreHist = "__tous__";
+  $("filtre-hist").innerHTML = "<button data-f='__tous__' class='"+(ETAT.filtreHist==="__tous__"?"actif":"")+"'>Tous</button>" +
+    noms.map(n => "<button data-f='"+esc(n)+"' class='"+(ETAT.filtreHist===n?"actif":"")+"'>"+esc(n)+"</button>").join("");
+  $("filtre-hist").querySelectorAll("button").forEach(b => b.onclick = () => { ETAT.filtreHist = b.dataset.f; rendreHistorique(); });
+  const liste = ETAT.filtreHist === "__tous__" ? ss : ss.filter(s => s.joueur === ETAT.filtreHist);
+  const z = $("liste-hist");
+  if(!liste.length){ z.innerHTML = "<p class='vide'>Aucune partie enregistrée.</p>"; return; }
+  z.innerHTML = liste.map(s => "<div class='carte-hist'><div class='haut'><strong>"+esc(s.joueur)+"</strong><span style='color:var(--gris);'>"+fmtDate(s.ts)+"</span></div>" +
+    "<span class='pastille'>Niveau "+s.niveau+" · "+NOMS_NIVEAU[s.niveau]+"</span><span class='pastille "+classePastille(s.total ? s.score/s.total : 0)+"'>"+libScore(s)+"</span>" +
+    "<div class='detail'>" + s.details.map(d => "<div>"+(d.ok?"✅":"🔸")+" "+esc(d.texte)+(d.ok ? "" : " — attendu" + NB + ": "+esc(d.attendu)+(d.donne ? " · donné" + NB + ": "+esc(d.donne) : ""))+"</div>").join("") + "</div></div>").join("");
+  z.querySelectorAll(".carte-hist").forEach(c => c.onclick = () => c.classList.toggle("ouvert"));
+}
+function statsJoueur(nom){
+  const ss = sessions().filter(s => s.joueur === nom).sort((a,b) => a.ts - b.ts);
+  const parNiveau = {1:{ok:0,tot:0,n:0},2:{ok:0,tot:0,n:0},3:{ok:0,tot:0,n:0},4:{ok:0,tot:0,n:0}};
+  const err = {}; const recents = [];
+  ss.forEach(s => {
+    const p = parNiveau[s.niveau]; p.ok += s.score; p.tot += s.total; p.n++;
+    s.details.forEach(d => { (d.erreurs || []).forEach(e => err[e] = (err[e]||0) + 1); if(!d.ok) recents.push({s, d}); });
+  });
+  return {ss, parNiveau, err, recents:recents.slice(-10).reverse()};
+}
+function rendreAnalyse(){
+  const noms = joueurs().map(j => j.nom); const z = $("zone-analyse");
+  if(!noms.length){ z.innerHTML = "<p class='vide'>Aucun joueur.</p>"; return; }
+  z.innerHTML = noms.map(nom => {
+    const st = statsJoueur(nom);
+    if(!st.ss.length) return "<div class='fiche'><h4>"+esc(nom)+"</h4><p class='vide'>Pas encore de partie.</p></div>";
+    let h = "<div class='fiche'><h4>"+esc(nom)+"</h4><span class='pastille'>"+st.ss.length+" partie(s)</span>";
+    for(let n=1;n<=4;n++){
+      const p = st.parNiveau[n]; if(!p.tot) continue;
+      const t = p.ok/p.tot;
+      h += "<span class='pastille "+classePastille(t)+"'>Niv. "+n+NB+": "+Math.round(100*t)+NB+"%</span>";
+    }
+    const tri = Object.keys(st.err).sort((a,b) => st.err[b] - st.err[a]);
+    if(tri.length){
+      h += "<div style='margin-top:10px; font-weight:700; font-size:13.5px;'>Difficultés récurrentes" + NB + ":</div><ul style='margin:4px 0 0 18px; padding:0; font-size:13.5px;'>" +
+        tri.map(e => "<li>"+LIB_ERR[e]+" — "+st.err[e]+" fois</li>").join("") + "</ul>";
+      h += "<div class='conseil'>💡 " + esc(CONSEILS[tri[0]]) + "</div>";
+    } else h += "<div class='conseil'>👏 Aucune erreur enregistrée" + NB + ": il peut passer au niveau supérieur.</div>";
+    return h + "</div>";
+  }).join("");
+}
+function texteRapport(){
+  const L = []; const r = reglages();
+  L.push("RAPPORT — Les fractions et le nombre 1 " + VERSION);
+  L.push("Généré le " + fmtDate(Date.now()));
+  L.push("Réglages" + NB + ": " + r.nbQuestions + " questions (niveaux 1 à 3), défi éclair de " + r.dureeDefi + NB + "s");
+  L.push("");
+  joueurs().forEach(j => {
+    const st = statsJoueur(j.nom);
+    L.push("=== " + j.nom + " (mémo " + (j.aide ? "activé" : "désactivé") + ") ===");
+    L.push("Parties jouées" + NB + ": " + st.ss.length);
+    for(let n=1;n<=4;n++){ const p = st.parNiveau[n]; if(p.tot) L.push("  Niveau " + n + " (" + NOMS_NIVEAU[n] + ")" + NB + ": " + p.n + " partie(s), " + p.ok + "/" + p.tot + " réussies (" + Math.round(100*p.ok/p.tot) + NB + "%)"); }
+    const tri = Object.keys(st.err).sort((a,b) => st.err[b] - st.err[a]);
+    L.push("Difficultés" + NB + ": " + (tri.length ? tri.map(e => LIB_ERR[e] + " ×" + st.err[e]).join(NB + "; ") : "aucune"));
+    if(st.ss.length){
+      L.push("Évolution (dernières parties)" + NB + ":");
+      st.ss.slice(-8).forEach(s => L.push("  " + s.date + " — niveau " + s.niveau + " — " + libScore(s)));
+    }
+    if(st.recents.length){
+      L.push("Dernières erreurs" + NB + ":");
+      st.recents.forEach(x => L.push("  " + x.s.date + " niv." + x.s.niveau + " | " + x.d.texte + " | attendu " + x.d.attendu + (x.d.donne ? " | donné " + x.d.donne : "") + " | " + (x.d.erreurs || []).map(e => LIB_ERR[e]).join(", ")));
+    }
+    L.push("");
+  });
+  if(!joueurs().length) L.push("Aucun joueur enregistré.");
+  return L.join("\n");
+}
+function rapportHub(){
+  if(!window.HubRapport || typeof window.HubRapport.ouvrir !== "function"){
+    toast("Disponible quand l’outil est ouvert depuis le hub en ligne.", "erreur"); return;
+  }
+  const ps = sessions().slice().sort((a,b) => a.ts - b.ts).map(s => Object.assign(passageHub(s), {date:s.ts}));
+  window.HubRapport.ouvrir({outil:{id:"fractions-et-1", titre:"Les fractions et le nombre 1", version:VERSION}, passages:ps});
+}
+function rendreRapport(){ $("texte-rapport").value = texteRapport(); }
+function imprimerRapport(){ $("zone-impression").innerHTML = "<pre>" + esc(texteRapport()) + "</pre>"; lancerImpression(); }
+function telecharger(nomFichier, contenu, type){
+  const blob = new Blob([contenu], {type});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nomFichier;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function telechargerRapport(){ telecharger("rapport-fractions-et-1-" + dateLocale(Date.now()) + ".txt", texteRapport(), "text/plain;charset=utf-8"); }
+function copierRapport(){
+  const t = $("texte-rapport");
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(t.value).then(() => toast("Rapport copié.", "succes"), () => { t.select(); toast("Sélectionne le texte et copie-le."); });
+  } else { t.select(); toast("Le texte est sélectionné : copie-le."); }
+}
+function exporterDonnees(){
+  const data = {outil:"fractions-et-1", version:VERSION, exporteLe:dateLocale(Date.now()), joueurs:joueurs(), sessions:sessions(), reglages:reglages()};
+  telecharger("fractions-et-1-donnees-" + dateLocale(Date.now()) + ".json", JSON.stringify(data, null, 2), "application/json");
+}
+function importerFichier(f){
+  const lecteur = new FileReader();
+  lecteur.onload = () => {
+    try{
+      const d = JSON.parse(lecteur.result);
+      if(!d || !Array.isArray(d.joueurs) || !Array.isArray(d.sessions)) throw new Error("format");
+      modale("Importer ces données" + NB + "?", "<p>"+d.joueurs.length+" joueur(s) et "+d.sessions.length+" partie(s). Les données actuelles seront remplacées.</p>", [
+        {txt:"Annuler"},
+        {txt:"Importer", cls:"btn-primaire", action:() => {
+          ecrire(CLES.J, d.joueurs); ecrire(CLES.S, d.sessions); if(d.reglages) ecrire(CLES.R, d.reglages);
+          toast("Données importées.", "succes");
+        }}
+      ]);
+    }catch(e){ toast("Ce fichier n’est pas un export de cet outil.", "erreur"); }
+  };
+  lecteur.readAsText(f);
+}
+function reinitialiser(){
+  modale("Tout réinitialiser" + NB + "?", "<p>Joueurs, historique et réglages seront supprimés définitivement. Le code parent est conservé.</p>", [
+    {txt:"Annuler"},
+    {txt:"Tout supprimer", cls:"btn-danger", action:() => {
+      [CLES.J, CLES.S, CLES.R].forEach(k => localStorage.removeItem(k));
+      ETAT.joueur = null; toast("Données réinitialisées.", "succes"); ongletParent("joueurs");
+    }}
+  ]);
+}
+
+/* ============================================================
+   INITIALISATION
+   ============================================================ */
+function init(){
+  document.querySelectorAll("#onglets-parent .onglet").forEach(o => o.onclick = () => ongletParent(o.dataset.p));
+  document.querySelectorAll(".oeil").forEach(b => b.onclick = (ev) => {
+    ev.preventDefault(); const c = $(b.dataset.cible); c.type = c.type === "password" ? "text" : "password";
+  });
+  $("fichier-import").onchange = (ev) => { const f = ev.target.files[0]; if(f) importerFichier(f); ev.target.value = ""; };
+  $("jeu-reponse").addEventListener("keydown", ev => { if(ev.key === "Enter") valider(); });
+  $("pc-code").addEventListener("keydown", ev => { if(ev.key === "Enter") verifierCode(); });
+  $("pc-code2").addEventListener("keydown", ev => { if(ev.key === "Enter") creerCode(); });
+  $("nouveau-joueur").addEventListener("keydown", ev => { if(ev.key === "Enter") ajouterJoueur(); });
+  $("voile").addEventListener("click", ev => { if(ev.target.id === "voile") fermerModale(); });
+  if(window.HubJoueur) window.HubJoueur.surChangement(() => {
+    if(J) return; // jamais pendant une partie
+    const ecr = document.querySelector(".ecran.actif");
+    if(ecr && (ecr.id === "ecran-joueur" || ecr.id === "ecran-menu")) ecranJoueur();
+  });
+  ecranJoueur();
+}
+document.addEventListener("DOMContentLoaded", init);
+</script>
+<script src="hub-commun.js"></script>
+</body>
+</html>

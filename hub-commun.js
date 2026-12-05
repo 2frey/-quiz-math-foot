@@ -1,8 +1,10 @@
-/* hub-commun.js - VERSION 1.2 (2026-11-08)  [1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
+/* hub-commun.js - VERSION 1.3 (2026-12-05)  [1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
    Partage entre tous les outils du hub « Mes jeux pour apprendre » :
    1. barre fixe en HAUT avec le bouton « ← Retour aux jeux » (retour au hub) ;
    2. Mode Parent partage (code) pour les outils qui n'ont pas leur propre Mode Parent ;
    3. historique des evaluations (HubHistorique), consultable dans le Mode Parent ;
+   5. JOUEURS centralises (HubJoueur) : l'enfant choisi sur l'accueil est reconnu par chaque jeu,
+      liste lue en direct dans Firebase (hub/joueurs), sans le recreer dans chaque jeu.
    4. RAPPORT pour analyse (onglet « Rapport » du Mode Parent, ou HubRapport.ouvrir(donnees)) :
       texte lisible + donnees JSON versionnees (schema « hub-rapport »), a copier et transmettre a Claude.
    Les donnees restent dans le navigateur (localStorage) : rien n'est envoye sur internet.
@@ -15,7 +17,7 @@
 (function () {
   "use strict";
   if (window.HubCommun) return;
-  var VERSION = "1.2";
+  var VERSION = "1.3";
   var K_HIST = "hub:historique", K_CODE = "hub:codeParent", K_SESS = "hub:parentActif", MAX = 500;
   var enIframe = false;
   try { enIframe = window.self !== window.top; } catch (e) { enIframe = true; }
@@ -425,9 +427,109 @@
     decalerFixes();
   }
 
+  /* ---------- joueurs centralises (v1.3) ----------
+     Source unique : Firebase, projet quizz-multiplication, document hub/joueurs
+     (rempli par le parent dans l'accueil : « Joueurs et jeux »).
+     Lecture seule ici, avec une application Firebase NOMMEE « hubc » : elle ne touche jamais
+     a la connexion propre du jeu (ex. compte parent de Quiz Math Foot).
+     Copie locale « hub:configJoueurs » (partagee avec l'accueil) : fonctionne aussi hors connexion.
+     API pour les jeux :
+       HubJoueur.actif()          -> {id, nom, emoji, theme} de l'enfant choisi sur l'accueil, ou null
+       HubJoueur.liste()          -> tous les enfants [{id, nom, emoji, theme}]
+       HubJoueur.aAcces(href)     -> vrai si l'enfant actif a ce jeu dans sa liste
+       HubJoueur.surChangement(f) -> f(actif) appele quand la liste change (Firebase en direct)
+       HubJoueur.etat()           -> "en-ligne" | "local" | "hors-ligne" | "chargement"            */
+  var K_CFG = "hub:configJoueurs", K_ACTIF = "hub:joueurActif", FB_VER = "10.12.2";
+  var FB_CONFIG = {
+    apiKey: "AIzaSyAP8dleVoF3ejPe4R4Q5ef8HpY1QQSIwtg",
+    authDomain: "quizz-multiplication.firebaseapp.com",
+    projectId: "quizz-multiplication",
+    storageBucket: "quizz-multiplication.firebasestorage.app",
+    messagingSenderId: "869707235327",
+    appId: "1:869707235327:web:cc122791ba8727687a71ca"
+  };
+  var fbEtat = "local", abonnes = [];
+  function cfgJoueurs() {
+    var c = lire(K_CFG, null) || {};
+    return {
+      joueurs: Array.isArray(c.joueurs) ? c.joueurs.filter(function (j) { return j && j.id && j.nom; }) : [],
+      attributions: Array.isArray(c.attributions) ? c.attributions.filter(function (a) { return a && a.href && Array.isArray(a.joueurs); }) : [],
+      maj: Number(c.maj) || 0, nonSync: !!c.nonSync
+    };
+  }
+  function copieJoueur(j) { return j ? { id: j.id, nom: j.nom, emoji: j.emoji || "🙂", theme: j.theme || "classique" } : null; }
+  function prevenir() {
+    var a = Joueur.actif();
+    abonnes.slice().forEach(function (f) { try { f(a); } catch (e) { console.warn("HubJoueur", e); } });
+    try { document.dispatchEvent(new CustomEvent("hub:joueurs", { detail: { actif: a } })); } catch (e) {}
+  }
+  var Joueur = {
+    actif: function () {
+      var id = lire(K_ACTIF, null), l = cfgJoueurs().joueurs;
+      for (var i = 0; i < l.length; i++) if (l[i].id === id) return copieJoueur(l[i]);
+      return null;
+    },
+    liste: function () { return cfgJoueurs().joueurs.map(copieJoueur); },
+    aAcces: function (href) {
+      var j = Joueur.actif(); if (!j) return true;
+      var att = cfgJoueurs().attributions.filter(function (a) { return a.href === href; })[0];
+      return !att || att.joueurs.indexOf(j.id) >= 0;
+    },
+    surChangement: function (f) { if (typeof f === "function") abonnes.push(f); },
+    etat: function () { return fbEtat; }
+  };
+  /* l'accueil (ou un autre onglet) a modifie la copie locale */
+  window.addEventListener("storage", function (e) { if (e.key === K_CFG || e.key === K_ACTIF) prevenir(); });
+
+  function chargerScript(src) {
+    return new Promise(function (ok, ko) {
+      var s = document.createElement("script"); s.src = src; s.async = true;
+      s.onload = ok; s.onerror = function () { ko(new Error("chargement impossible : " + src)); };
+      document.head.appendChild(s);
+    });
+  }
+  function chargerFirebase() {
+    var base = "https://www.gstatic.com/firebasejs/" + FB_VER + "/";
+    var p = (window.firebase && window.firebase.initializeApp) ? Promise.resolve() : chargerScript(base + "firebase-app-compat.js");
+    return p.then(function () {
+      var l = [];
+      if (!window.firebase.auth) l.push(chargerScript(base + "firebase-auth-compat.js"));
+      if (!window.firebase.firestore) l.push(chargerScript(base + "firebase-firestore-compat.js"));
+      return Promise.all(l);
+    });
+  }
+  function demarrerJoueurs() {
+    if (location.protocol === "file:" || !window.Promise) { fbEtat = "local"; return; }
+    fbEtat = "chargement";
+    chargerFirebase().then(function () {
+      var fb = window.firebase, app = null;
+      for (var i = 0; i < fb.apps.length; i++) if (fb.apps[i].name === "hubc") app = fb.apps[i];
+      if (!app) app = fb.initializeApp(FB_CONFIG, "hubc");
+      var auth = app.auth(), db = app.firestore();
+      var ecouter = function () {
+        db.collection("hub").doc("joueurs").onSnapshot(function (doc) {
+          fbEtat = "en-ligne";
+          if (!doc.exists) return;
+          var d = doc.data() || {}, local = cfgJoueurs();
+          if (local.nonSync && local.maj >= (Number(d.maj) || 0)) return;   /* reglage local plus recent, pas encore envoye */
+          var avant = JSON.stringify(lire(K_CFG, null));
+          var nouv = { joueurs: d.joueurs || [], attributions: d.attributions || [], maj: Number(d.maj) || 0 };
+          if (JSON.stringify(nouv) !== avant) { ecrire(K_CFG, nouv); prevenir(); }
+        }, function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : lecture hub/joueurs impossible", e); });
+      };
+      var stop = auth.onAuthStateChanged(function (u) {
+        stop();
+        if (u) ecouter();
+        else auth.signInAnonymously().then(ecouter).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : connexion impossible", e); });
+      });
+    }).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur", e); });
+  }
+
+  window.HubJoueur = Joueur;
   window.HubHistorique = Hist;
   window.HubParent = Parent;
   window.HubRapport = Rapport;
   window.HubCommun = { version: VERSION, aCadenas: function () { return !!cadenas; } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boutons); else boutons();
+  if (document.readyState === "complete") demarrerJoueurs(); else window.addEventListener("load", demarrerJoueurs);
 })();

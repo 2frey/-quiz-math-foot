@@ -6,6 +6,11 @@
   HISTORIQUE DES VERSIONS
   | Version | Date       | Modifications                                                                  |
   |---------|------------|--------------------------------------------------------------------------------|
+  | 5.0     | 2026-12-05 | Refonte visuelle (maquette B validée) : tuiles icône + nom, 3 onglets          |
+  |         |            | (M'entraîner, Leçons, Ma journée), une couleur douce par onglet ; en-tête       |
+  |         |            | simplifié, thèmes Manga/Football limités à l'en-tête. « Joueurs et jeux » :    |
+  |         |            | un enfant à la fois, nom de chaque jeu + interrupteur, compteur de jeux.        |
+  |         |            | Joueurs centralisés : hub-commun.js v1.3 (HubJoueur) lit hub/joueurs.           |
   | 4.3     | 2026-12-02 | Ajout de la carte « Expressions imagées » (expressions-imagees.html)           |
   | 4.2     | 2026-11-19 | Ajout de la carte « Le tableau des longueurs » (conversions-longueurs.html)    |
   | 4.1     | 2026-11-09 | Thème de page par enfant, choisi dans « Joueurs et jeux » : Classique,         |
@@ -46,291 +51,149 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%80%3C/text%3E%3C/svg%3E">
 <title>Mes jeux pour apprendre</title>
 <style>
+  /* v5.0 : maquette B validée — fond neutre, une couleur douce par onglet, tuiles icône + nom */
   :root{
-    --fond1:#FFF7E6; --fond2:#E8F4FF;
-    --texte:#1F2340; --texte-doux:#4A5170; --blanc:#FFFFFF;
-    --ombre:0 6px 0 rgba(31,35,64,.12), 0 10px 24px rgba(31,35,64,.10);
-    --jaune:#FFC93C;
+    --fond:#FFFDF7; --texte:#1F2340; --doux:#5B6178; --trait:#EFE9D8; --blanc:#FFFFFF;
+    --accent:#4338CA; --accent-c:#ECEBFF;
+    --t-m:#EEF4FF; --t-m-b:#D6E3FB;   /* M'entraîner */
+    --t-l:#F4EEFF; --t-l-b:#E3D8FB;   /* Leçons */
+    --t-j:#FFF4E2; --t-j-b:#F6E2BD;   /* Ma journée */
   }
   *{box-sizing:border-box;}
   html,body{margin:0;}
   [hidden]{display:none !important;}
-  body{
-    font-family:"Segoe UI","Trebuchet MS",Verdana,Arial,sans-serif;
-    color:var(--texte);
-    background:
-      radial-gradient(circle at 10% 5%, rgba(255,201,60,.35), transparent 40%),
-      radial-gradient(circle at 90% 95%, rgba(75,69,214,.18), transparent 45%),
-      linear-gradient(160deg, var(--fond1), var(--fond2));
-    min-height:100vh;
-    padding:14px 14px 40px;
-    -webkit-tap-highlight-color:transparent;
-  }
-  .page{max-width:1040px;margin:0 auto;}
+  body{font-family:"Segoe UI","Trebuchet MS",Verdana,Arial,sans-serif; color:var(--texte); background:var(--fond);
+    min-height:100vh; padding:14px 14px 40px; -webkit-tap-highlight-color:transparent;}
+  .page{max-width:820px; margin:0 auto;}
   .saut{position:absolute;left:-999px;top:8px;background:#fff;color:var(--texte);padding:10px 14px;border-radius:10px;font-weight:800;z-index:3000000000;}
   .saut:focus{left:8px;}
   a:focus-visible,button:focus-visible{outline:4px solid #1F2340;outline-offset:3px;}
 
-  /* ---------- En-tête compact ---------- */
-  header{text-align:center;margin:4px 0 14px;}
-  .mascotte{font-size:44px;line-height:1;display:inline-block;animation:rebond 2.4s ease-in-out infinite;}
-  @keyframes rebond{0%,100%{transform:translateY(0) rotate(-4deg);}50%{transform:translateY(-6px) rotate(4deg);}}
-  h1{
-    margin:4px 0 2px;font-size:clamp(26px,6vw,40px);font-weight:900;letter-spacing:.5px;
-    background:linear-gradient(90deg,#C2410C,#7C3AED,#1565C0);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-  }
-  .salut{font-size:clamp(16px,3.6vw,20px);font-weight:800;margin:0;}
-  .motiv{font-size:15px;color:var(--texte-doux);margin:4px 0 0;min-height:20px;}
-  .stats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:10px 0 0;}
-  .stat{background:var(--blanc);border-radius:20px;padding:6px 14px;font-weight:800;font-size:14.5px;box-shadow:0 2px 0 rgba(31,35,64,.10);}
+  /* ---------- En-tête ---------- */
+  .bandeau{text-align:center; margin:6px 0 16px; padding:6px 10px; border-radius:20px;}
+  .bandeau h1{margin:0; font-size:clamp(22px,5.6vw,28px); font-weight:900;}
+  .sous{font-size:13.5px; color:var(--doux); margin:4px 0 0; display:flex; flex-wrap:wrap; gap:4px 10px; justify-content:center; align-items:center;}
+  .lien{font-family:inherit; font-size:13.5px; font-weight:700; color:var(--accent); background:none; border:none; padding:6px 2px; cursor:pointer; text-decoration:underline;}
 
-  /* ---------- Reprendre ---------- */
-  .reprise{margin:0 0 16px;text-align:center;}
-  .reprise h2{font-size:15px;margin:0 0 8px;color:var(--texte-doux);font-weight:800;}
-  .puces{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
-  .puce{
-    display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;
-    background:var(--blanc);border:2px solid #1B7A38;border-radius:30px;
-    color:var(--texte);text-decoration:none;font-weight:800;font-size:15px;box-shadow:0 3px 0 rgba(31,35,64,.10);
-  }
-  .puce:active{transform:scale(.97);}
+  /* ---------- Onglets ---------- */
+  .seg{display:flex; background:#F1EEE4; border-radius:14px; padding:4px; margin:0 auto 16px; max-width:520px;}
+  .seg button{flex:1; font-family:inherit; text-align:center; font-size:14px; font-weight:700; padding:10px 4px; border:none; border-radius:10px; background:transparent; color:#6B6450; cursor:pointer; min-height:44px;}
+  .seg button[aria-selected="true"]{background:#fff; color:var(--texte); box-shadow:0 1px 3px rgba(0,0,0,.12);}
 
-  /* ---------- Menu des rubriques ---------- */
-  .rubriques{
-    position:sticky;top:var(--hubc-h,0px);z-index:20;
-    display:flex;gap:8px;overflow-x:auto;padding:8px 2px;margin:0 0 10px;
-    background:linear-gradient(180deg,rgba(255,247,230,.96),rgba(255,247,230,.85));
-    -webkit-overflow-scrolling:touch;scrollbar-width:none;
-  }
-  .rubriques::-webkit-scrollbar{display:none;}
-  .rubriques a{
-    flex:0 0 auto;min-height:40px;display:inline-flex;align-items:center;padding:6px 14px;
-    background:var(--blanc);border:2px solid #CBD0E6;border-radius:24px;
-    color:var(--texte);text-decoration:none;font-weight:800;font-size:14.5px;
-  }
-  .rubriques a:active{transform:scale(.97);}
+  /* ---------- Tuiles ---------- */
+  .sous-titre{font-size:12px; font-weight:800; letter-spacing:.06em; text-transform:uppercase; color:#8A8FA6; margin:16px 2px 8px;}
+  .sous-titre:first-child{margin-top:0;}
+  .grille{display:grid; grid-template-columns:repeat(2,1fr); gap:12px;}
+  @media(min-width:600px){.grille{grid-template-columns:repeat(3,1fr);}}
+  @media(min-width:860px){.grille{grid-template-columns:repeat(4,1fr);}}
+  .tuile{position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;
+    min-height:132px; padding:18px 10px 14px; border-radius:20px; text-align:center; text-decoration:none; color:var(--texte);
+    background:var(--t-m); border:2px solid var(--t-m-b); transition:transform .12s ease;}
+  .onglet-l .tuile{background:var(--t-l); border-color:var(--t-l-b);}
+  .onglet-j .tuile{background:var(--t-j); border-color:var(--t-j-b);}
+  .tuile:active{transform:scale(.97);}
+  @media(hover:hover){.tuile:hover{transform:translateY(-3px);}}
+  .tuile .ic{font-size:42px; line-height:1;}
+  .tuile .nom{font-size:15px; font-weight:800; line-height:1.25;}
+  .tuile .nouveau{position:absolute; top:8px; right:8px; font-size:10.5px; font-weight:800; background:#FFC93C; color:#4A3600; padding:2px 7px; border-radius:8px;}
+  .tuile .vu{position:absolute; top:7px; left:9px; font-size:14px;}
+  .tuile.indisponible{opacity:.55; filter:grayscale(.6); cursor:not-allowed;}
+  .tuile .bientot{font-size:11.5px; font-weight:700; color:var(--doux);}
+  .aucun-jeu{text-align:center; font-weight:700; font-size:15.5px; background:#fff; border-radius:18px; padding:18px; border:2px solid var(--trait);}
 
-  /* ---------- Résumé parent ---------- */
-  .parent{
-    background:#FFFFFF;border:3px solid #4338CA;border-radius:20px;padding:14px 16px;margin:0 0 22px;
-    box-shadow:var(--ombre);
-  }
-  .parent h2{margin:0 0 6px;font-size:18px;}
-  .parent p{margin:4px 0;font-size:15px;line-height:1.45;}
-  .parent .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;}
-  .bouton{
-    font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;min-height:44px;
-    background:#4338CA;color:#fff;border:none;border-radius:30px;padding:10px 18px;box-shadow:0 3px 0 #2E2790;
-  }
-  .bouton.clair{background:#fff;color:#4338CA;border:2px solid #4338CA;box-shadow:none;}
-
-  /* ---------- Consigne ---------- */
-  .consigne{
-    background:var(--blanc);border:3px dashed var(--jaune);border-radius:18px;
-    padding:10px 16px;text-align:center;font-weight:800;font-size:16px;margin:0 auto 18px;max-width:560px;
-  }
-
-  /* ---------- Sections ---------- */
-  section.rub{margin-bottom:28px;scroll-margin-top:calc(var(--hubc-h,0px) + 64px);}
-  .titre-section{display:flex;align-items:center;flex-wrap:wrap;gap:10px;font-size:21px;font-weight:900;margin:0 0 12px 4px;}
-  .titre-section .pastille{font-size:12.5px;font-weight:800;color:var(--texte-doux);background:var(--blanc);border-radius:20px;padding:3px 10px;}
-  .grille{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px;}
-
-  /* ---------- Cartes ---------- */
-  .carte{
-    --c:#4338CA;--c-clair:#ECEBFF;
-    position:relative;display:flex;flex-direction:column;
-    background:var(--blanc);border:3px solid var(--c-clair);border-radius:22px;
-    padding:18px 18px 16px;text-decoration:none;color:var(--texte);
-    box-shadow:var(--ombre);transition:transform .15s ease, border-color .15s ease;min-height:190px;
-  }
-  .carte:hover{transform:translateY(-4px);border-color:var(--c);}
-  .carte:active{transform:scale(.97);}
-  .carte .icone{width:64px;height:64px;border-radius:18px;background:var(--c-clair);display:flex;align-items:center;justify-content:center;font-size:36px;margin-bottom:12px;}
-  .carte h3{margin:0 0 6px;font-size:19px;font-weight:900;}
-  .carte p{margin:0 0 14px;font-size:14.5px;line-height:1.45;color:var(--texte-doux);flex:1;}
-  .pied-carte{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}
-  .carte .jouer{background:var(--c);color:#fff;font-weight:800;font-size:15px;padding:10px 18px;border-radius:30px;box-shadow:0 3px 0 rgba(0,0,0,.2);}
-  .carte .vu{font-size:13px;font-weight:800;color:#1B5E20;}
-  .carte .etiquette{position:absolute;top:14px;right:14px;font-size:12px;font-weight:800;color:var(--c);background:var(--c-clair);padding:4px 10px;border-radius:20px;}
-  .nouveau{display:inline-block;margin-left:8px;vertical-align:middle;font-size:11.5px;font-weight:900;color:#7A2E00;background:#FFD27A;border-radius:12px;padding:2px 8px;}
-  .carte.vert{--c:#1B7A38;--c-clair:#E3F7EA;}
-  .carte.indigo{--c:#4338CA;--c-clair:#ECEBFF;}
-  .carte.orange{--c:#B45309;--c-clair:#FFF0E0;}
-  .carte.bleu{--c:#1565C0;--c-clair:#E3F1FD;}
-  .carte.violet{--c:#7C3AED;--c-clair:#F3EAFF;}
-  .carte.indisponible{opacity:.62;filter:grayscale(.55);cursor:not-allowed;}
-  .carte.indisponible:hover{transform:none;border-color:var(--c-clair);}
-
-  /* ---------- Qui joue ? (v4.0) ---------- */
-  .qui-joue{text-align:center;margin:6px auto 26px;max-width:760px;}
-  .qui-joue h2{font-size:24px;margin:0 0 14px;font-weight:900;}
-  .choix-joueurs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;}
-  .choix-joueur{
-    font-family:inherit;cursor:pointer;background:#fff;border:3px solid #CBD0E6;border-radius:22px;
-    padding:18px 10px;box-shadow:var(--ombre);font-size:20px;font-weight:900;color:var(--texte);
-    min-height:130px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
-  }
-  .choix-joueur .avatar{font-size:48px;line-height:1;}
-  .choix-joueur:hover{border-color:#4338CA;}
+  /* ---------- Qui joue ? ---------- */
+  .qui-joue{text-align:center; margin:10px auto 26px; max-width:620px;}
+  .qui-joue h2{font-size:22px; margin:0 0 14px; font-weight:900;}
+  .choix-joueurs{display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:14px;}
+  .choix-joueur{font-family:inherit; cursor:pointer; background:#fff; border:2px solid var(--trait); border-radius:22px; padding:18px 10px;
+    font-size:19px; font-weight:900; color:var(--texte); min-height:130px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px;}
+  .choix-joueur .avatar{font-size:48px; line-height:1;}
   .choix-joueur:active{transform:scale(.97);}
-  .joueur-actif{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;margin:10px 0 0;}
-  .joueur-actif .bouton{min-height:38px;padding:6px 14px;font-size:14px;}
-  .aucun-jeu{text-align:center;font-weight:800;font-size:16px;background:#fff;border-radius:18px;padding:18px;box-shadow:var(--ombre);}
 
-  /* ---------- Fenêtre « Joueurs et jeux » (Mode Parent, v4.0) ---------- */
-  .pj-fond{position:fixed;inset:0;z-index:2147483000;background:rgba(20,22,40,.6);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow-y:auto;}
-  .pj-boite{background:#fff;border-radius:20px;max-width:760px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3);margin:auto 0;}
-  .pj-boite h2{margin:0 0 4px;font-size:21px;}
-  .pj-boite h3{margin:18px 0 8px;font-size:16.5px;color:#4338CA;}
-  .pj-aide{font-size:14px;color:var(--texte-doux);margin:4px 0;line-height:1.4;}
-  .pj-ligne{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;}
-  .pj-ligne input{font-family:inherit;font-size:16px;padding:9px 10px;border:2px solid #CBD0E6;border-radius:12px;}
-  .pj-ligne .pj-emoji{width:64px;text-align:center;}
-  .pj-ligne .pj-nom{flex:1;min-width:140px;}
-  .pj-jeu{border:2px solid #ECEBFF;border-radius:14px;padding:10px 12px;margin-bottom:8px;}
-  .pj-jeu-titre{font-weight:800;margin-bottom:6px;}
-  .pj-jeu-titre small{font-weight:700;color:var(--texte-doux);}
-  .pj-puces{display:flex;flex-wrap:wrap;gap:8px;}
-  .pj-puce{font-family:inherit;cursor:pointer;min-height:40px;padding:6px 14px;border-radius:24px;border:2px solid #CBD0E6;background:#fff;font-weight:800;font-size:14.5px;color:var(--texte-doux);}
-  .pj-puce.on{background:#E3F7EA;border-color:#1B7A38;color:#14532D;}
-  .pj-statut{font-size:14px;font-weight:800;margin:12px 0 0;}
-  .pj-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
-  .pj-connexion{background:#F4F5FB;border-radius:14px;padding:12px;margin-top:12px;}
-  .pj-connexion input{width:100%;font-family:inherit;font-size:16px;padding:10px;border:2px solid #CBD0E6;border-radius:12px;margin:4px 0;}
-  .pj-mdp{position:relative;}
-  .pj-mdp input{padding-right:46px;}
-  .pj-oeil{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:none;font-size:20px;cursor:pointer;padding:4px;}
-  .pj-erreur{color:#B91C1C;font-weight:800;font-size:14px;min-height:18px;margin-top:6px;}
-  .bouton.rouge{background:#fff;color:#B91C1C;border:2px solid #B91C1C;box-shadow:none;}
-  #toast-hub{display:none;position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483600;background:#1F2340;color:#fff;font-weight:800;padding:12px 20px;border-radius:14px;max-width:90%;text-align:center;box-shadow:0 6px 18px rgba(0,0,0,.3);}
+  /* ---------- Résumé parent (Mode Parent déverrouillé) ---------- */
+  .parent{background:#fff; border:2px solid var(--accent); border-radius:18px; padding:14px 16px; margin:0 0 18px;}
+  .parent h2{margin:0 0 6px; font-size:17px;}
+  .parent p{margin:4px 0; font-size:14.5px; line-height:1.45;}
+  .parent .actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;}
+  .bouton{font-family:inherit; font-size:15px; font-weight:800; cursor:pointer; min-height:44px; background:var(--accent); color:#fff; border:none; border-radius:14px; padding:10px 16px;}
+  .bouton.clair{background:#fff; color:var(--accent); border:2px solid var(--accent);}
+  .bouton.rouge{background:#fff; color:#B91C1C; border:2px solid #B91C1C;}
+  .bouton.petit{min-height:36px; padding:6px 12px; font-size:13.5px;}
 
+  /* ---------- Fenêtre « Joueurs et jeux » (Mode Parent) ---------- */
+  .pj-fond{position:fixed; inset:0; z-index:2147483000; background:rgba(20,22,40,.6); display:flex; align-items:flex-start; justify-content:center; padding:14px; overflow-y:auto;}
+  .pj-boite{background:#F5F6FA; border-radius:20px; max-width:620px; width:100%; padding:16px; box-shadow:0 10px 40px rgba(0,0,0,.3); margin:auto 0;}
+  .pj-boite h2{margin:0 0 4px; font-size:20px;}
+  .pj-aide{font-size:13.5px; color:var(--doux); margin:4px 0 10px; line-height:1.4;}
+  .pj-enfants{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;}
+  .pj-enfant{font-family:inherit; cursor:pointer; flex:1 1 110px; min-height:46px; padding:8px 12px; border-radius:14px; background:#fff; border:2px solid #DDE0EA; font-weight:800; font-size:15px; color:var(--texte);}
+  .pj-enfant.on{border-color:var(--accent); background:var(--accent-c); color:#2E2790;}
+  .pj-enfant.ajout{flex:0 0 auto; color:var(--accent);}
+  .pj-fiche{background:#fff; border-radius:14px; padding:12px; border:1px solid #E4E6EE; margin-bottom:10px;}
+  .pj-ligne{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+  .pj-ligne input{font-family:inherit; font-size:16px; padding:9px 10px; border:2px solid #CBD0E6; border-radius:12px; background:#fff; color:var(--texte);}
+  .pj-ligne .pj-emoji{width:62px; text-align:center;}
+  .pj-ligne .pj-nom{flex:1; min-width:130px;}
+  .pj-themes{display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:10px; font-size:13px; color:var(--doux);}
+  .pj-puce{font-family:inherit; cursor:pointer; min-height:36px; padding:5px 12px; border-radius:20px; border:2px solid #CBD0E6; background:#fff; font-weight:700; font-size:13.5px; color:var(--doux);}
+  .pj-puce.on{background:#E3F7EA; border-color:#1B7A38; color:#14532D;}
+  .pj-compte{font-size:13px; color:#1B7A38; font-weight:800; text-align:right; margin:4px 2px 0;}
+  .pj-rub{font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:#7A8099; margin:14px 2px 6px; font-weight:800;}
+  .pj-jeu{display:flex; align-items:center; gap:10px; width:100%; font-family:inherit; cursor:pointer; text-align:left; background:#fff; border-radius:12px; padding:11px 12px; margin-bottom:6px; border:1px solid #E4E6EE; color:var(--texte);}
+  .pj-jeu .e{font-size:22px; flex-shrink:0;} .pj-jeu .t{flex:1; font-size:15px; font-weight:800;}
+  .pj-sw{width:46px; height:26px; border-radius:20px; background:#CBD0DC; position:relative; flex-shrink:0; transition:background .15s;}
+  .pj-sw::after{content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:left .15s;}
+  .pj-jeu[aria-checked="true"] .pj-sw{background:#1B7A38;} .pj-jeu[aria-checked="true"] .pj-sw::after{left:23px;}
+  .pj-statut{font-size:13.5px; font-weight:700; margin:12px 0 0;}
+  .pj-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:12px;}
+  .pj-actions .bouton{flex:1;}
+  .pj-connexion{background:#fff; border-radius:14px; padding:12px; margin-top:12px;}
+  .pj-connexion input{width:100%; font-family:inherit; font-size:16px; padding:10px; border:2px solid #CBD0E6; border-radius:12px; margin:4px 0;}
+  .pj-mdp{position:relative;} .pj-mdp input{padding-right:46px;}
+  .pj-oeil{position:absolute; right:6px; top:50%; transform:translateY(-50%); background:none; border:none; font-size:20px; cursor:pointer; padding:4px;}
+  .pj-erreur{color:#B91C1C; font-weight:800; font-size:14px; min-height:18px; margin-top:6px;}
+  #toast-hub{display:none; position:fixed; left:50%; bottom:20px; transform:translateX(-50%); z-index:2147483600; background:#1F2340; color:#fff; font-weight:800; padding:12px 20px; border-radius:14px; max-width:90%; text-align:center; box-shadow:0 6px 18px rgba(0,0,0,.3);}
 
-  /* ===================== THÈMES PAR ENFANT (v4.1) ===================== */
-  #entete-theme{display:none;}
-  body[data-theme="manga"] #entete-theme, body[data-theme="foot"] #entete-theme{display:block;}
-  body[data-theme="manga"] .mascotte, body[data-theme="manga"] header h1, body[data-theme="manga"] .salut, body[data-theme="manga"] .motiv,
-  body[data-theme="foot"] .mascotte, body[data-theme="foot"] header h1, body[data-theme="foot"] .salut, body[data-theme="foot"] .motiv,
-  body[data-theme="foot"] #stats{display:none;}
+  /* ---------- Thèmes par enfant : seulement l'en-tête et l'onglet actif ---------- */
+  body[data-theme="manga"] .bandeau{color:#fff; padding:18px 12px; border:3px solid #111;
+    background:radial-gradient(circle, rgba(255,255,255,.18) 1.2px, transparent 1.5px) 0 0/7px 7px, linear-gradient(135deg,#13235B,#2A3C8F);}
+  body[data-theme="manga"] .bandeau h1{font-style:italic; text-shadow:3px 3px 0 #E3262F;}
+  body[data-theme="manga"] .bandeau .sous, body[data-theme="manga"] .bandeau .lien{color:#FFD23F;}
+  body[data-theme="manga"] .seg button[aria-selected="true"]{box-shadow:inset 0 -3px 0 #E3262F, 0 1px 3px rgba(0,0,0,.12);}
+  body[data-theme="foot"] .bandeau{color:#fff; padding:18px 12px; background:repeating-linear-gradient(90deg,#2E8B3A 0 40px,#277A32 40px 80px);}
+  body[data-theme="foot"] .bandeau h1{text-shadow:0 2px 0 rgba(0,0,0,.35);}
+  body[data-theme="foot"] .bandeau .sous, body[data-theme="foot"] .bandeau .lien{color:#E8FFE8;}
+  body[data-theme="foot"] .seg button[aria-selected="true"]{box-shadow:inset 0 -3px 0 #2E8B3A, 0 1px 3px rgba(0,0,0,.12);}
 
-  /* ----- Thème Manga couleur : trait d'encre, aplats, trames, lignes de concentration ----- */
-  body[data-theme="manga"]{--encre:#111;--nuit:#13235B;--rouge:#E3262F;--jaune:#FFD23F;--ciel:#7CC8F2;background:#FFF6E0;}
-  body[data-theme="manga"] .m-ouverture{
-    position:relative;overflow:hidden;border:3px solid var(--encre);min-height:220px;margin:0 0 10px;
-    display:flex;align-items:center;justify-content:center;text-align:center;padding:16px;
-    background:
-      radial-gradient(ellipse at 50% 52%, var(--jaune) 0 30%, rgba(255,210,63,0) 36%),
-      repeating-conic-gradient(from 0deg at 50% 52%, rgba(17,17,17,.9) 0deg .8deg, rgba(0,0,0,0) .8deg 4.5deg),
-      radial-gradient(circle at 50% 52%, var(--rouge) 0 40%, var(--nuit) 85%);
-  }
-  body[data-theme="manga"] .m-bulle{background:#fff;border:3px solid var(--encre);border-radius:50%;padding:18px 22px;position:relative;z-index:1;box-shadow:0 0 0 5px var(--jaune),0 0 0 8px var(--encre);max-width:90%;}
-  body[data-theme="manga"] .m-bulle .jp{font-size:12px;font-weight:900;letter-spacing:3px;color:var(--rouge);}
-  body[data-theme="manga"] .m-bulle .fr{font-size:clamp(20px,5.5vw,28px);font-weight:900;font-style:italic;color:var(--nuit);}
-  body[data-theme="manga"] .m-bulle .qui{font-size:15px;font-weight:800;margin-top:2px;color:var(--encre);}
-  body[data-theme="manga"] .m-sfx{position:absolute;z-index:2;font-weight:900;line-height:1;font-size:clamp(30px,8vw,42px);color:var(--jaune);-webkit-text-stroke:2.5px var(--encre);paint-order:stroke fill;text-shadow:3px 3px 0 var(--encre);}
-  body[data-theme="manga"] .m-s1{top:10px;left:10px;transform:rotate(-14deg);}
-  body[data-theme="manga"] .m-s2{bottom:10px;right:12px;transform:rotate(10deg);color:#fff;}
-  body[data-theme="manga"] .m-paris{position:absolute;top:10px;right:10px;z-index:2;background:var(--nuit);color:#fff;font-size:11px;font-weight:900;padding:3px 8px;letter-spacing:1px;border:2px solid var(--encre);border-left:6px solid var(--rouge);}
-  body[data-theme="manga"] .stat{border-radius:0;border:2px solid var(--encre);background:var(--jaune);box-shadow:none;}
-  body[data-theme="manga"] .stat:nth-child(2n){background:var(--ciel);}
-  body[data-theme="manga"] .joueur-actif .bouton{border-radius:0;border:2px solid var(--encre);color:var(--nuit);box-shadow:3px 3px 0 var(--encre);}
-  body[data-theme="manga"] .consigne{border:3px solid var(--encre);border-radius:0;}
-  body[data-theme="manga"] .rubriques{background:rgba(255,246,224,.95);}
-  body[data-theme="manga"] .rubriques a{border-radius:0;border:2px solid var(--encre);}
-  body[data-theme="manga"] .puce{border-radius:0;border:2px solid var(--encre);}
-  body[data-theme="manga"] .titre-section{background:var(--nuit);color:#fff;border:2px solid var(--encre);border-left:8px solid var(--rouge);padding:7px 10px;margin-left:0;font-size:18px;}
-  body[data-theme="manga"] .titre-section .episode{font-size:11px;letter-spacing:2px;color:var(--jaune);font-weight:900;}
-  body[data-theme="manga"] .titre-section .pastille{border-radius:0;background:var(--jaune);color:var(--encre);}
-  body[data-theme="manga"] .grille{gap:8px;}
-  body[data-theme="manga"] .carte{
-    border-radius:0;border:3px solid var(--encre);box-shadow:none;
-    background:radial-gradient(circle, rgba(0,0,0,.18) 1.2px, transparent 1.5px) 0 0/7px 7px, #FFE1E6;
-  }
-  body[data-theme="manga"] .carte:nth-child(3n+2){background:radial-gradient(circle, rgba(19,35,91,.22) 1.2px, transparent 1.5px) 0 0/7px 7px, #DDF1FD;}
-  body[data-theme="manga"] .carte:nth-child(3n){background:radial-gradient(circle, rgba(0,0,0,.18) 1.2px, transparent 1.5px) 0 0/7px 7px, #FFF1BF;}
-  body[data-theme="manga"] .carte:hover{border-color:var(--rouge);}
-  body[data-theme="manga"] .carte .icone{background:#fff;border:2px solid var(--encre);border-radius:0;filter:drop-shadow(3px 3px 0 var(--encre));}
-  body[data-theme="manga"] .carte h3{color:var(--nuit);}
-  body[data-theme="manga"] .carte p{position:relative;background:#fff;border:2px solid var(--encre);border-radius:16px;padding:7px 10px;color:var(--encre);margin-bottom:18px;}
-  body[data-theme="manga"] .carte p::after{content:"";position:absolute;left:20px;bottom:-9px;width:12px;height:12px;background:#fff;border-right:2px solid var(--encre);border-bottom:2px solid var(--encre);transform:rotate(45deg) skew(10deg,10deg);}
-  body[data-theme="manga"] .carte .jouer{background:var(--rouge);border-radius:0;border:2px solid var(--encre);box-shadow:3px 3px 0 var(--encre);text-transform:uppercase;}
-  body[data-theme="manga"] .carte .etiquette{top:auto;bottom:16px;right:14px;border-radius:0;border:2px solid var(--encre);background:var(--jaune);color:var(--encre);}
-  body[data-theme="manga"] .carte .sfx{position:absolute;top:12px;right:12px;font-weight:900;font-size:20px;color:var(--rouge);-webkit-text-stroke:1.5px var(--encre);paint-order:stroke fill;transform:rotate(12deg);}
-  body[data-theme="manga"] footer{color:var(--encre);}
-
-  /* ----- Thème Football : pelouse, tableau d'affichage, cartes de joueur dorées ----- */
-  body[data-theme="foot"]{background:repeating-linear-gradient(180deg,#2E8B3A 0 70px,#277A32 70px 140px);color:#fff;}
-  body[data-theme="foot"] .f-terrain{position:relative;padding-top:4px;overflow:hidden;}
-  body[data-theme="foot"] .f-terrain::before{content:"";position:absolute;left:50%;top:60px;width:170px;height:170px;margin-left:-85px;border:3px solid rgba(255,255,255,.35);border-radius:50%;pointer-events:none;}
-  body[data-theme="foot"] .f-terrain::after{content:"";position:absolute;left:0;right:0;top:145px;border-top:3px solid rgba(255,255,255,.35);pointer-events:none;}
-  body[data-theme="foot"] .f-tableau{position:relative;z-index:1;max-width:420px;margin:6px auto 8px;background:#111;border:4px solid #444;border-radius:12px;padding:10px;text-align:center;font-family:"Courier New",monospace;}
-  body[data-theme="foot"] .f-tableau .eq{font-weight:900;font-size:13px;color:#FFD23F;letter-spacing:2px;text-transform:uppercase;}
-  body[data-theme="foot"] .f-tableau .score{font-size:32px;font-weight:900;color:#FF5A3C;letter-spacing:4px;}
-  body[data-theme="foot"] .f-tableau .min{font-size:12.5px;color:#9be39b;}
-  body[data-theme="foot"] .f-salut{position:relative;z-index:1;text-align:center;font-weight:900;font-size:clamp(18px,4.5vw,22px);margin:12px 0 2px;text-shadow:0 2px 0 rgba(0,0,0,.35);}
-  body[data-theme="foot"] .f-sous{position:relative;z-index:1;text-align:center;font-size:14px;font-weight:700;}
-  body[data-theme="foot"] .joueur-actif .stat{color:var(--texte);}
-  body[data-theme="foot"] .consigne{border-color:#fff;color:var(--texte);}
-  body[data-theme="foot"] .reprise h2{color:#fff;}
-  body[data-theme="foot"] .rubriques{background:rgba(39,122,50,.92);}
-  body[data-theme="foot"] .titre-section{color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.3);}
-  body[data-theme="foot"] .carte{background:linear-gradient(160deg,#FFF7D6,#FFE08A);border:3px solid #C99A1E;border-radius:16px;box-shadow:0 5px 0 rgba(0,0,0,.25);}
-  body[data-theme="foot"] .carte:hover{border-color:#8A6A10;}
-  body[data-theme="foot"] .carte .icone{background:#1F2340;color:#FFD23F;flex-direction:column;width:64px;height:78px;border-radius:10px;font-size:26px;line-height:1;}
-  body[data-theme="foot"] .carte .icone b{font-size:24px;font-weight:900;margin-bottom:4px;}
-  body[data-theme="foot"] .carte .jouer{background:#2E8B3A;border:2px solid #0E3B17;box-shadow:none;}
-  body[data-theme="foot"] .carte .vu{color:#14532D;}
-  body[data-theme="foot"] footer{color:#fff;}
-
-  footer{text-align:center;font-size:12.5px;color:var(--texte-doux);margin-top:10px;}
-  noscript .consigne{border-color:#C2410C;}
-
-  @media (min-width:900px){body{padding:20px 24px 48px;}.grille{gap:20px;}}
-  @media (max-width:420px){
-    body{padding:10px 10px 32px;}
-    .grille{grid-template-columns:1fr;}
-    .carte{min-height:0;}
-  }
-  @media (prefers-reduced-motion:reduce){.mascotte{animation:none;}.carte{transition:none;}}
+  footer{text-align:center; font-size:12px; color:var(--doux); margin-top:26px;}
+  @media(max-width:380px){ body{padding:10px 10px 32px;} .seg button{font-size:12.5px;} .tuile{min-height:120px;} }
+  @media(prefers-reduced-motion:reduce){ .tuile{transition:none;} }
 </style>
 </head>
 <body>
 <a class="saut" href="#contenu">Aller au contenu</a>
 <div class="page">
 
-  <header>
-    <div id="entete-theme"></div>
-    <div class="mascotte" aria-hidden="true">🚀</div>
-    <h1>Mes jeux pour apprendre</h1>
-    <p class="salut" id="salut">Bonjour, champion !</p>
-    <p class="motiv" id="motiv"></p>
-    <div class="stats" id="stats" aria-live="polite"></div>
-    <div class="joueur-actif" id="joueur-actif" hidden></div>
+  <header class="bandeau" id="bandeau">
+    <h1 id="salut">Bonjour !</h1>
+    <p class="sous" id="sous"></p>
   </header>
 
   <main id="contenu">
-    <noscript><div class="consigne">⚠️ Pour afficher les jeux, il faut activer JavaScript dans le navigateur.</div></noscript>
+    <noscript><p class="aucun-jeu">⚠️ Pour afficher les jeux, il faut activer JavaScript dans le navigateur.</p></noscript>
 
     <section class="parent" id="zone-parent" aria-label="Résumé pour le parent" hidden></section>
 
     <section class="qui-joue" id="zone-qui-joue" aria-labelledby="t-qui" hidden>
-      <h2 id="t-qui">👋 Qui joue aujourd'hui ?</h2>
+      <h2 id="t-qui">👋 Qui joue aujourd’hui&nbsp;?</h2>
       <div class="choix-joueurs" id="choix-joueurs"></div>
     </section>
 
-    <section class="reprise" id="zone-reprise" aria-labelledby="t-reprise" hidden>
-      <h2 id="t-reprise">▶️ Reprendre où tu t'es arrêté</h2>
-      <div class="puces" id="puces"></div>
-    </section>
-
-    <nav class="rubriques" id="rubriques" aria-label="Aller à une rubrique" hidden></nav>
-
-    <div class="consigne" id="consigne-jeux">👆 Touche une carte pour lancer le jeu de ton choix.</div>
-    <div id="sections-e"></div>
+    <div class="seg" id="onglets" role="tablist" aria-label="Choisir une rubrique" hidden></div>
+    <div id="sections-e" role="tabpanel"></div>
   </main>
 
-  <footer>Mes jeux pour apprendre — v4.3 (en ligne)</footer>
+  <footer>Mes jeux pour apprendre — v5.0 (en ligne)</footer>
 </div>
 <div id="toast-hub" role="status" aria-live="polite"></div>
 
@@ -367,6 +230,19 @@
     { esp:"e", sec:"routine", emoji:"⚡", titre:"Level Up Zone", texte:"Accomplis tes missions, gagne de l'XP et monte de niveau.", couleur:"violet", href:"level-up-zone.html", etiquette:"XP", bouton:"▶ C'est parti" }
   ];
 
+  /* ===================== ONGLETS (v5.0) : 5 rubriques regroupées en 3 onglets =====================
+     Une rubrique inconnue (créée par le robot) va dans « M'entraîner ». */
+  var ONGLETS = [
+    { id:"m", titre:"🎯 M’entraîner", rubriques:["entrainement"] },
+    { id:"l", titre:"📚 Leçons", rubriques:["anglais","lecons"] },
+    { id:"j", titre:"☀️ Ma journée", rubriques:["devoirs","routine"] }
+  ];
+  var CLE_ONGLET = "hub:onglet";
+  function ongletDe(secId){
+    for(var i = 0; i < ONGLETS.length; i++){ if(ONGLETS[i].rubriques.indexOf(secId) >= 0) return ONGLETS[i].id; }
+    return "m";
+  }
+
   function $(id){ return document.getElementById(id); }
   function z2(n){ return (n < 10 ? "0" : "") + n; }
   function cleJour(d){ return d.getFullYear() + "-" + z2(d.getMonth() + 1) + "-" + z2(d.getDate()); }
@@ -375,56 +251,63 @@
   function lire(k, def){ try{ var v = JSON.parse(localStorage.getItem(k)); return (v === null || v === undefined) ? def : v; }catch(e){ return def; } }
   function ecrire(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
   function pluriel(n, mot){ return n + " " + mot + (n > 1 ? "s" : ""); }
+  var NB = " ";
 
-  /* ===================== CONSTRUCTION DES CARTES ===================== */
+  /* ===================== CONSTRUCTION DES TUILES ===================== */
   function estNouveau(o){
     if(!o.ajout) return false;
     var t = new Date(); var auj = new Date(t.getFullYear(), t.getMonth(), t.getDate());
     var age = Math.floor((auj.getTime() - parseJour(o.ajout).getTime()) / 86400000);
     return age >= 0 && age <= 14;
   }
-  function creerCarte(o){
+  function creerTuile(o){
     var a = document.createElement("a");
-    a.className = "carte " + o.couleur;
+    a.className = "tuile";
     a.setAttribute("href", o.href);
     a.setAttribute("data-nom", o.titre);
-    var e = document.createElement("span"); e.className = "etiquette"; e.textContent = o.etiquette; a.appendChild(e);
-    var i = document.createElement("div"); i.className = "icone"; i.setAttribute("aria-hidden", "true"); i.textContent = o.emoji; a.appendChild(i);
-    var h = document.createElement("h3"); h.textContent = o.titre;
-    if(estNouveau(o)){ var n = document.createElement("span"); n.className = "nouveau"; n.textContent = "✨ Nouveau"; h.appendChild(n); }
-    a.appendChild(h);
-    var p = document.createElement("p"); p.textContent = o.texte; a.appendChild(p);
-    var pied = document.createElement("div"); pied.className = "pied-carte";
-    var b = document.createElement("span"); b.className = "jouer"; b.textContent = o.bouton; pied.appendChild(b);
-    var v = document.createElement("span"); v.className = "vu"; v.textContent = "✅ ouvert aujourd'hui"; v.hidden = true; pied.appendChild(v);
-    a.appendChild(pied);
+    a.setAttribute("title", o.texte || o.titre);
+    var v = document.createElement("span"); v.className = "vu"; v.textContent = "✅"; v.title = "Déjà ouvert aujourd’hui"; v.hidden = true; a.appendChild(v);
+    if(estNouveau(o)){ var n = document.createElement("span"); n.className = "nouveau"; n.textContent = "Nouveau"; a.appendChild(n); }
+    var i = document.createElement("span"); i.className = "ic"; i.setAttribute("aria-hidden", "true"); i.textContent = o.emoji; a.appendChild(i);
+    var t = document.createElement("span"); t.className = "nom"; t.textContent = o.titre; a.appendChild(t);
     return a;
   }
-  function construire(){
-    var nav = $("rubriques"), nb = 0, total = 0;
-    $("sections-e").innerHTML = ""; nav.innerHTML = ""; nav.hidden = true;
-    SECTIONS.forEach(function(s){
-      var outils = TOOLS.filter(function(t){ return t.sec === s.id && t.esp === s.esp && estVisible(t); });
-      total += outils.length;
-      if(!outils.length) return;
-      nb++;
-      var sec = document.createElement("section"); sec.className = "rub"; sec.id = "sec-" + s.id; sec.setAttribute("aria-labelledby", "h-" + s.id);
-      var h2 = document.createElement("h2"); h2.className = "titre-section"; h2.id = "h-" + s.id;
-      h2.appendChild(document.createTextNode(s.titre + " "));
-      var pa = document.createElement("span"); pa.className = "pastille"; pa.textContent = s.pastille; h2.appendChild(pa);
-      sec.appendChild(h2);
-      var g = document.createElement("div"); g.className = "grille";
-      outils.forEach(function(t){ g.appendChild(creerCarte(t)); });
-      sec.appendChild(g);
-      $("sections-e").appendChild(sec);
-      var lien = document.createElement("a"); lien.href = "#sec-" + s.id; lien.textContent = s.titre; nav.appendChild(lien);
+  function outilsVisibles(secId){
+    return TOOLS.filter(function(t){ return t.sec === secId && t.esp === "e" && estVisible(t); });
+  }
+  function ongletsAvecJeux(){
+    return ONGLETS.filter(function(o){
+      return SECTIONS.some(function(s){ return s.esp === "e" && ongletDe(s.id) === o.id && outilsVisibles(s.id).length; });
     });
-    if(nb >= 3) nav.hidden = false;
-    if(total === 0){
+  }
+  function construire(){
+    var z = $("sections-e"), nav = $("onglets");
+    z.innerHTML = ""; nav.innerHTML = "";
+    var dispo = ongletsAvecJeux();
+    if(!dispo.length){
       var vide = document.createElement("p"); vide.className = "aucun-jeu";
-      vide.textContent = "🙈 Aucun jeu pour toi pour l'instant. Demande à tes parents de t'en ajouter !";
-      $("sections-e").appendChild(vide);
+      vide.textContent = "🙈 Aucun jeu pour toi pour l’instant. Demande à tes parents de t’en ajouter" + NB + "!";
+      z.appendChild(vide); nav.hidden = true; return;
     }
+    var courant = lire(CLE_ONGLET, "m");
+    if(!dispo.some(function(o){ return o.id === courant; })) courant = dispo[0].id;
+    dispo.forEach(function(o){
+      var b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", o.id === courant ? "true" : "false"); b.textContent = o.titre;
+      b.addEventListener("click", function(){ ecrire(CLE_ONGLET, o.id); construire(); brancherClics(); majStats(); verifierDisponibilite(); });
+      nav.appendChild(b);
+    });
+    nav.hidden = dispo.length < 2;
+    z.className = "onglet-" + courant;
+    var rubs = SECTIONS.filter(function(s){ return s.esp === "e" && ongletDe(s.id) === courant && outilsVisibles(s.id).length; });
+    rubs.forEach(function(s){
+      if(rubs.length > 1){
+        var h = document.createElement("h2"); h.className = "sous-titre"; h.textContent = s.titre.replace(/^[^\wÀ-ÿ]+\s*/, ""); z.appendChild(h);
+      }
+      var g = document.createElement("div"); g.className = "grille";
+      outilsVisibles(s.id).forEach(function(t){ g.appendChild(creerTuile(t)); });
+      z.appendChild(g);
+    });
   }
 
   /* ===================== SUIVI : jours, ouverts aujourd'hui, derniers jeux ===================== */
@@ -448,51 +331,31 @@
     return n;
   }
   function majStats(){
-    var vus = lire(CLE_VUS, {}), auj = vus[cleJour(new Date())] || [], serie = serieJours(vus), z = $("stats");
-    z.innerHTML = "";
-    var add = function(t){ var s = document.createElement("span"); s.className = "stat"; s.textContent = t; z.appendChild(s); };
-    if(serie > 0) add("🔥 " + pluriel(serie, "jour") + " de suite");
-    if(auj.length > 0) add("✅ " + auj.length + (auj.length > 1 ? " jeux ouverts" : " jeu ouvert") + " aujourd'hui");
-    if(serie === 0 && auj.length === 0) add("🌟 Ouvre un jeu pour lancer ta série !");
-    var cartes = document.querySelectorAll(".carte");
-    for(var i = 0; i < cartes.length; i++){
-      var vu = cartes[i].querySelector(".vu");
-      vu.hidden = auj.indexOf(cartes[i].getAttribute("data-nom")) < 0;
+    var vus = lire(CLE_VUS, {}), auj = vus[cleJour(new Date())] || [];
+    var tuiles = document.querySelectorAll(".tuile");
+    for(var i = 0; i < tuiles.length; i++){
+      tuiles[i].querySelector(".vu").hidden = auj.indexOf(tuiles[i].getAttribute("data-nom")) < 0;
     }
   }
-  function majReprise(){
-    var l = lire(CLE_DERNIERS, []);
-    if(!l.length){ var d = lire(CLE_DERNIER, null); if(d && d.nom && d.href) l = [d]; }
-    l = l.filter(function(x){ return TOOLS.some(function(t){ return t.href === x.href && estVisible(t); }); });
-    var z = $("puces"); z.innerHTML = "";
-    l.forEach(function(x){
-      var t = TOOLS.filter(function(t){ return t.href === x.href; })[0];
-      var a = document.createElement("a"); a.className = "puce"; a.href = x.href;
-      a.textContent = t.emoji + " " + x.nom;
-      a.addEventListener("click", function(){ enregistrerOuverture(x.nom, x.href); });
-      z.appendChild(a);
-    });
-    $("zone-reprise").hidden = l.length === 0;
-  }
   function brancherClics(){
-    var cartes = document.querySelectorAll(".carte");
-    for(var i = 0; i < cartes.length; i++){
-      cartes[i].addEventListener("click", function(ev){
+    var tuiles = document.querySelectorAll(".tuile");
+    for(var i = 0; i < tuiles.length; i++){
+      tuiles[i].addEventListener("click", function(ev){
         if(this.classList.contains("indisponible")){ ev.preventDefault(); return; }
         enregistrerOuverture(this.getAttribute("data-nom"), this.getAttribute("href"));
       });
     }
   }
 
-  /* ===================== PAGES ABSENTES : carte grisée ===================== */
+  /* ===================== PAGES ABSENTES : tuile grisée ===================== */
   function verifierDisponibilite(){
     if(!window.fetch || location.protocol === "file:") return;
-    var cartes = document.querySelectorAll(".carte");
-    Array.prototype.forEach.call(cartes, function(c){
+    var tuiles = document.querySelectorAll(".tuile");
+    Array.prototype.forEach.call(tuiles, function(c){
       fetch(c.getAttribute("href"), { method:"HEAD", cache:"no-cache" }).then(function(r){
-        if(r.status === 404){
+        if(r.status === 404 && !c.classList.contains("indisponible")){
           c.classList.add("indisponible"); c.setAttribute("aria-disabled", "true");
-          c.querySelector(".jouer").textContent = "🚧 Bientôt disponible";
+          var b = document.createElement("span"); b.className = "bientot"; b.textContent = "🚧 Bientôt"; c.appendChild(b);
         }
       }).catch(function(){});
     });
@@ -513,31 +376,39 @@
         if(e.total){ somme += e.score / e.total; nb++; }
         (e.competences || []).forEach(function(c){ comp[c.label] = comp[c.label] || { ok:0, n:0 }; comp[c.label].ok += c.ok; comp[c.label].n += c.n; });
       });
-      p(pluriel(l.length, "évaluation") + " terminée" + (l.length > 1 ? "s" : "") + (nb ? " · moyenne " + Math.round(100 * somme / nb) + " %" : "") + ".");
+      p(pluriel(l.length, "évaluation") + " terminée" + (l.length > 1 ? "s" : "") + (nb ? " · moyenne " + Math.round(100 * somme / nb) + NB + "%" : "") + ".");
       var faibles = Object.keys(comp).filter(function(k){ return comp[k].n >= 2 && comp[k].ok / comp[k].n < 0.75; })
         .sort(function(a, b){ return comp[a].ok / comp[a].n - comp[b].ok / comp[b].n; }).slice(0, 2);
-      p(faibles.length ? "À revoir en priorité : " + faibles.map(function(k){ return k + " (" + Math.round(100 * comp[k].ok / comp[k].n) + " %)"; }).join(" ; ") + "." : "Aucune compétence en difficulté cette semaine. 🌟");
+      p(faibles.length ? "À revoir en priorité" + NB + ": " + faibles.map(function(k){ return k + " (" + Math.round(100 * comp[k].ok / comp[k].n) + NB + "%)"; }).join(NB + "; ") + "." : "Aucune compétence en difficulté cette semaine. 🌟");
     }
     var act = document.createElement("div"); act.className = "actions";
-    var b1 = document.createElement("button"); b1.type = "button"; b1.className = "bouton"; b1.textContent = "📊 Historique";
-    b1.addEventListener("click", function(){ window.HubParent.ouvrir("historique"); });
-    var b2 = document.createElement("button"); b2.type = "button"; b2.className = "bouton clair"; b2.textContent = "📋 Rapport pour analyse";
-    b2.addEventListener("click", function(){ window.HubParent.ouvrir("rapport"); });
     var b3 = document.createElement("button"); b3.type = "button"; b3.className = "bouton"; b3.textContent = "👥 Joueurs et jeux";
     b3.addEventListener("click", ouvrirPJ);
+    var b1 = document.createElement("button"); b1.type = "button"; b1.className = "bouton clair"; b1.textContent = "📊 Historique";
+    b1.addEventListener("click", function(){ window.HubParent.ouvrir("historique"); });
+    var b2 = document.createElement("button"); b2.type = "button"; b2.className = "bouton clair"; b2.textContent = "📋 Rapport";
+    b2.addEventListener("click", function(){ window.HubParent.ouvrir("rapport"); });
     act.appendChild(b3); act.appendChild(b1); act.appendChild(b2); z.appendChild(act);
   }
 
-  /* ===================== MESSAGE D'ACCUEIL ===================== */
-  function accueil(){
-    var h = new Date().getHours();
-    var j = joueurActif(), qui = j ? j.nom : "champion";
-    $("salut").textContent = h < 12 ? "Bonjour, " + qui + " ! ☀️" : (h < 18 ? "Bon après-midi, " + qui + " ! 🌤️" : "Bonsoir, " + qui + " ! 🌙");
-    var PHRASES = [
-      "Chaque bonne réponse te rend plus fort 💪", "Aujourd'hui, on vise le niveau supérieur ! 🏆",
-      "Se tromper, c'est apprendre. Vas-y ! 🌟", "Un petit peu chaque jour, et tu deviens imbattable 🚀", "Prêt à relever le défi ? 🎯"
-    ];
-    $("motiv").textContent = PHRASES[Math.floor(Math.random() * PHRASES.length)];
+  /* ===================== EN-TÊTE ===================== */
+  function majEntete(){
+    var j = joueurActif(), h = new Date().getHours();
+    var mot = h < 12 ? "Bonjour" : (h < 18 ? "Salut" : "Bonsoir");
+    $("salut").textContent = j ? mot + " " + j.nom + NB + "! " + (j.emoji || "") : mot + NB + "!";
+    var vus = lire(CLE_VUS, {}), serie = serieJours(vus), auj = (vus[cleJour(new Date())] || []).length;
+    var s = $("sous"); s.innerHTML = "";
+    var add = function(t){ var e = document.createElement("span"); e.textContent = t; s.appendChild(e); };
+    if(serie > 0) add("🔥 " + pluriel(serie, "jour") + " de suite");
+    if(auj > 0) add("✅ " + auj + (auj > 1 ? " jeux" : " jeu") + " aujourd’hui");
+    if(serie === 0 && auj === 0 && !(config.joueurs.length && !j)) add("🌟 Ouvre un jeu pour lancer ta série" + NB + "!");
+    if(j){
+      var b = document.createElement("button"); b.type = "button"; b.className = "lien"; b.textContent = "Changer de joueur";
+      b.addEventListener("click", function(){ ecrire(CLE_ACTIF, null); afficherSelonJoueur(); window.scrollTo(0, 0); });
+      s.appendChild(b);
+    }
+    var th = j ? themeDe(j) : "classique";
+    document.body.setAttribute("data-theme", th);
   }
 
   /* ===================== JOUEURS ET JEUX DÉDIÉS (v4.0) =====================
@@ -583,72 +454,24 @@
     return a.joueurs.indexOf(j.id) >= 0;
   }
 
+
   /* ---------- Affichage côté enfant ---------- */
   var THEMES = [
     { id:"classique", nom:"Classique" },
-    { id:"manga", nom:"Manga couleur" },
+    { id:"manga", nom:"Manga" },
     { id:"foot", nom:"Football" }
   ];
-  var SFX_MANGA = ["バン!", "シュッ", "キラッ", "ドン!", "ズバッ", "ゴゴゴ"];
   function themeDe(j){
     var t = j && j.theme;
     return THEMES.some(function(x){ return x.id === t; }) ? t : "classique";
   }
-  /* nombre de jours (60 derniers) où ce jeu a été ouvert sur cet appareil */
-  function joursJoues(nom){
-    var vus = lire(CLE_VUS, {}), n = 0;
-    Object.keys(vus).forEach(function(k){ if(vus[k].indexOf(nom) >= 0) n++; });
-    return n;
-  }
-  function appliquerTheme(){
-    var j = joueurActif(), th = j ? themeDe(j) : "classique";
-    document.body.setAttribute("data-theme", th);
-    var e = $("entete-theme");
-    if(th === "classique"){ e.innerHTML = ""; return; }
-    var vus = lire(CLE_VUS, {}), auj = (vus[cleJour(new Date())] || []).length, serie = serieJours(vus);
-    if(th === "manga"){
-      e.innerHTML = "<div class=\"m-ouverture\"><span class=\"m-sfx m-s1\" aria-hidden=\"true\">ドン!</span>" +
-        "<span class=\"m-paris\" aria-hidden=\"true\">PARIS</span>" +
-        "<div class=\"m-bulle\"><div class=\"jp\" aria-hidden=\"true\">ミッション</div><div class=\"fr\">MES MISSIONS !</div>" +
-        "<div class=\"qui\">Bonjour, " + esc(j.nom) + " !</div></div>" +
-        "<span class=\"m-sfx m-s2\" aria-hidden=\"true\">ゴゴゴ</span></div>";
-    } else {
-      e.innerHTML = "<div class=\"f-terrain\"><div class=\"f-tableau\"><div class=\"eq\">" + esc(j.nom) + " FC — Devoirs</div>" +
-        "<div class=\"score\">" + auj + " - 0</div>" +
-        "<div class=\"min\">🔥 " + pluriel(serie, "jour") + " de suite · " + auj + (auj > 1 ? " jeux" : " jeu") + " aujourd'hui</div></div>" +
-        "<div class=\"f-salut\">Bonjour, " + esc(j.nom) + " ! ⚽</div><div class=\"f-sous\">Le match commence, montre ton talent !</div></div>";
-    }
-    /* habillage des rubriques et des cartes */
-    var titres = document.querySelectorAll("#sections-e .titre-section");
-    Array.prototype.forEach.call(titres, function(h, i){
-      if(th === "manga"){ var ep = document.createElement("span"); ep.className = "episode"; ep.textContent = "ÉPISODE " + (i + 1); h.insertBefore(ep, h.firstChild); }
-      if(th === "foot" && h.id === "h-routine"){ h.firstChild.textContent = "☀️ Avant-match "; }
-    });
-    var cartes = document.querySelectorAll("#sections-e .carte");
-    Array.prototype.forEach.call(cartes, function(c, i){
-      var ic = c.querySelector(".icone"), nom = c.getAttribute("data-nom");
-      if(th === "manga"){
-        var s = document.createElement("span"); s.className = "sfx"; s.setAttribute("aria-hidden", "true"); s.textContent = SFX_MANGA[i % SFX_MANGA.length]; c.appendChild(s);
-      } else {
-        var em = ic.textContent; ic.textContent = "";
-        var b = document.createElement("b"); b.textContent = joursJoues(nom); b.title = "jours joués"; ic.appendChild(b);
-        ic.appendChild(document.createTextNode(em));
-        var jouer = c.querySelector(".jouer"); if(!c.classList.contains("indisponible")) jouer.textContent = "⚽ Coup d'envoi";
-      }
-    });
-  }
-
   function afficherSelonJoueur(){
     var aChoisir = config.joueurs.length > 0 && !joueurActif();
     $("zone-qui-joue").hidden = !aChoisir;
     $("sections-e").hidden = aChoisir;
-    $("consigne-jeux").hidden = aChoisir;
-    construire(); brancherClics(); majStats(); majReprise(); verifierDisponibilite();
-    if(aChoisir){
-      $("zone-reprise").hidden = true; $("rubriques").hidden = true;
-      construireChoix();
-    }
-    majBandeauJoueur(); accueil(); appliquerTheme();
+    if(aChoisir){ $("onglets").hidden = true; construireChoix(); }
+    else { construire(); brancherClics(); majStats(); verifierDisponibilite(); }
+    majEntete();
   }
   function construireChoix(){
     var z = $("choix-joueurs"); z.innerHTML = "";
@@ -660,16 +483,6 @@
       b.addEventListener("click", function(){ ecrire(CLE_ACTIF, j.id); afficherSelonJoueur(); window.scrollTo(0, 0); });
       z.appendChild(b);
     });
-  }
-  function majBandeauJoueur(){
-    var z = $("joueur-actif"), j = joueurActif();
-    z.innerHTML = "";
-    if(!j){ z.hidden = true; return; }
-    var s = document.createElement("span"); s.className = "stat"; s.textContent = (j.emoji || "🙂") + " " + j.nom; z.appendChild(s);
-    var b = document.createElement("button"); b.type = "button"; b.className = "bouton clair"; b.textContent = "🔄 Changer de joueur";
-    b.addEventListener("click", function(){ ecrire(CLE_ACTIF, null); afficherSelonJoueur(); window.scrollTo(0, 0); });
-    z.appendChild(b);
-    z.hidden = false;
   }
 
   /* ---------- Firebase : lecture en direct + connexion ---------- */
@@ -714,11 +527,14 @@
     clearTimeout(minuteurToast); minuteurToast = setTimeout(function(){ z.style.display = "none"; }, 3500);
   }
 
-  /* ---------- Fenêtre « Joueurs et jeux » (Mode Parent) ---------- */
+
+  /* ---------- Fenêtre « Joueurs et jeux » (Mode Parent), v5.0 : un enfant à la fois ---------- */
   var brouillon = null, fondPJ = null, connexionVisible = false;
   function ouvrirPJ(){
     if(!window.HubParent || !window.HubParent.actif()) return;   /* réservé au Mode Parent déverrouillé */
     brouillon = JSON.parse(JSON.stringify({ joueurs: config.joueurs, attributions: config.attributions }));
+    var actif = joueurActif();
+    brouillon.sel = actif ? actif.id : (brouillon.joueurs[0] ? brouillon.joueurs[0].id : null);
     connexionVisible = false;
     if(!fondPJ){
       fondPJ = document.createElement("div"); fondPJ.className = "pj-fond";
@@ -732,48 +548,59 @@
   }
   function fermerPJ(){ if(fondPJ) fondPJ.hidden = true; brouillon = null; }
   function texteStatut(){
-    if(etatSync === "en-ligne") return "🟢 En ligne : le réglage sera partagé avec tous les appareils.";
-    if(etatSync === "refus-lecture") return "🟠 Firebase refuse l'accès au réglage : la règle « hub » n'est pas encore installée. Le réglage restera sur cet appareil.";
-    if(etatSync === "hors-ligne") return "🔴 Hors connexion : le réglage sera enregistré sur cet appareil seulement.";
-    return "⚪ Mode local (fichier ouvert sur l'appareil) : le réglage reste sur cet appareil.";
+    if(etatSync === "en-ligne") return "🟢 En ligne" + NB + ": le réglage est partagé avec tous les appareils et tous les jeux.";
+    if(etatSync === "refus-lecture") return "🟠 Firebase refuse l’accès au réglage" + NB + ": la règle « hub » n’est pas encore installée. Le réglage restera sur cet appareil.";
+    if(etatSync === "hors-ligne") return "🔴 Hors connexion" + NB + ": le réglage sera enregistré sur cet appareil seulement.";
+    return "⚪ Mode local (fichier ouvert sur l’appareil)" + NB + ": le réglage reste sur cet appareil.";
   }
   function majStatutPJ(){ var s = document.getElementById("pj-statut"); if(s) s.textContent = texteStatut(); }
+  function indexSel(){
+    for(var i = 0; i < brouillon.joueurs.length; i++){ if(brouillon.joueurs[i].id === brouillon.sel) return i; }
+    return -1;
+  }
+  function aLeJeu(href, id){
+    var a = attributionDe(brouillon, href);
+    return !a || a.joueurs.indexOf(id) >= 0;
+  }
   function rendrePJ(){
-    var h = "<div class=\"pj-boite\">";
-    h += "<h2>👥 Joueurs et jeux</h2>";
-    h += "<p class=\"pj-aide\">Crée un joueur par enfant, puis touche les prénoms pour choisir qui voit chaque jeu. Un jeu jamais réglé reste visible par tous.</p>";
-    h += "<h3>1. Les joueurs</h3>";
-    if(!brouillon.joueurs.length) h += "<p class=\"pj-aide\">Aucun joueur : tout le monde voit tous les jeux, sans écran « Qui joue ? ».</p>";
-    brouillon.joueurs.forEach(function(j, i){
-      h += "<div class=\"pj-ligne\"><input class=\"pj-emoji\" data-i=\"" + i + "\" data-champ=\"emoji\" maxlength=\"4\" aria-label=\"Emoji du joueur\" value=\"" + esc(j.emoji) + "\">" +
-        "<input class=\"pj-nom\" data-i=\"" + i + "\" data-champ=\"nom\" maxlength=\"20\" placeholder=\"Prénom ou pseudo\" aria-label=\"Prénom du joueur\" value=\"" + esc(j.nom) + "\">" +
-        "<button type=\"button\" class=\"bouton rouge\" data-pj=\"supprimer\" data-i=\"" + i + "\">Supprimer</button></div>" +
-        "<div class=\"pj-puces\" style=\"margin:-2px 0 12px;\"><span class=\"pj-aide\" style=\"align-self:center;\">Thème de sa page :</span>" +
+    var i = indexSel(); if(i < 0 && brouillon.joueurs.length){ brouillon.sel = brouillon.joueurs[0].id; i = 0; }
+    var j = i >= 0 ? brouillon.joueurs[i] : null;
+    var h = "<div class=\"pj-boite\"><h2>👥 Joueurs et jeux</h2>";
+    h += "<p class=\"pj-aide\">Touche un enfant, puis choisis ses jeux. Chaque jeu le reconnaît automatiquement" + NB + ": plus besoin de le recréer dans chaque jeu.</p>";
+    h += "<div class=\"pj-enfants\">";
+    brouillon.joueurs.forEach(function(x){
+      h += "<button type=\"button\" class=\"pj-enfant" + (x.id === brouillon.sel ? " on" : "") + "\" data-pj=\"choisir\" data-id=\"" + esc(x.id) + "\">" + esc((x.emoji || "🙂") + " " + (x.nom || "Nouveau")) + "</button>";
+    });
+    h += "<button type=\"button\" class=\"pj-enfant ajout\" data-pj=\"ajouter\" aria-label=\"Ajouter un enfant\">➕ Ajouter</button></div>";
+    if(!j){
+      h += "<p class=\"pj-aide\">Aucun enfant pour l’instant" + NB + ": tout le monde voit tous les jeux, sans écran « Qui joue" + NB + "? ».</p>";
+    } else {
+      h += "<div class=\"pj-fiche\"><div class=\"pj-ligne\">" +
+        "<input class=\"pj-emoji\" data-champ=\"emoji\" maxlength=\"4\" aria-label=\"Emoji de l’enfant\" value=\"" + esc(j.emoji) + "\">" +
+        "<input class=\"pj-nom\" data-champ=\"nom\" maxlength=\"20\" placeholder=\"Prénom ou pseudo\" aria-label=\"Prénom de l’enfant\" value=\"" + esc(j.nom) + "\">" +
+        "<button type=\"button\" class=\"bouton rouge petit\" data-pj=\"supprimer\">Supprimer</button></div>" +
+        "<div class=\"pj-themes\">Couleur de sa page" + NB + ":" +
         THEMES.map(function(t){
           var on = themeDe(j) === t.id;
-          return "<button type=\"button\" class=\"pj-puce" + (on ? " on" : "") + "\" aria-pressed=\"" + on + "\" data-pj=\"theme\" data-i=\"" + i + "\" data-theme=\"" + t.id + "\">" + (on ? "✅ " : "") + esc(t.nom) + "</button>";
-        }).join("") + "</div>";
-    });
-    h += "<button type=\"button\" class=\"bouton clair\" data-pj=\"ajouter\">➕ Ajouter un joueur</button>";
-    h += "<h3>2. Les jeux de chacun</h3>";
-    if(!brouillon.joueurs.length){ h += "<p class=\"pj-aide\">Ajoute d'abord un joueur.</p>"; }
-    else {
-      SECTIONS.forEach(function(s){
-        TOOLS.filter(function(t){ return t.sec === s.id && t.esp === s.esp; }).forEach(function(t){
-          var a = attributionDe(brouillon, t.href);
-          h += "<div class=\"pj-jeu\"><div class=\"pj-jeu-titre\">" + esc(t.emoji + " " + t.titre) + (a ? "" : " <small>(pas encore réglé : visible par tous)</small>") + "</div><div class=\"pj-puces\">";
-          brouillon.joueurs.forEach(function(j){
-            var on = !a || a.joueurs.indexOf(j.id) >= 0;
-            h += "<button type=\"button\" class=\"pj-puce" + (on ? " on" : "") + "\" aria-pressed=\"" + on + "\" data-pj=\"basculer\" data-href=\"" + esc(t.href) + "\" data-id=\"" + esc(j.id) + "\">" +
-              (on ? "✅ " : "⬜ ") + esc((j.emoji || "") + " " + (j.nom || "…")) + "</button>";
-          });
-          h += "</div></div>";
+          return "<button type=\"button\" class=\"pj-puce" + (on ? " on" : "") + "\" aria-pressed=\"" + on + "\" data-pj=\"theme\" data-theme=\"" + t.id + "\">" + (on ? "✅ " : "") + esc(t.nom) + "</button>";
+        }).join("") + "</div></div>";
+      var total = 0, coches = 0;
+      TOOLS.forEach(function(t){ if(t.esp === "e"){ total++; if(aLeJeu(t.href, j.id)) coches++; } });
+      h += "<div class=\"pj-compte\" id=\"pj-compte\">" + coches + " jeu" + (coches > 1 ? "x" : "") + " sur " + total + " pour " + esc(j.nom || "cet enfant") + "</div>";
+      ONGLETS.forEach(function(o){
+        var jeux = TOOLS.filter(function(t){ return t.esp === "e" && ongletDe(t.sec) === o.id; });
+        if(!jeux.length) return;
+        h += "<div class=\"pj-rub\">" + esc(o.titre) + "</div>";
+        jeux.forEach(function(t){
+          var on = aLeJeu(t.href, j.id);
+          h += "<button type=\"button\" class=\"pj-jeu\" role=\"switch\" aria-checked=\"" + on + "\" data-pj=\"basculer\" data-href=\"" + esc(t.href) + "\">" +
+            "<span class=\"e\" aria-hidden=\"true\">" + esc(t.emoji) + "</span><span class=\"t\">" + esc(t.titre) + "</span><span class=\"pj-sw\"></span></button>";
         });
       });
     }
     h += "<p class=\"pj-statut\" id=\"pj-statut\">" + esc(texteStatut()) + "</p>";
     h += "<div class=\"pj-connexion\" id=\"pj-connexion\"" + (connexionVisible ? "" : " hidden") + ">" +
-      "<p class=\"pj-aide\"><b>Connexion du compte parent</b> (le même que pour Quiz Math Foot) pour enregistrer en ligne :</p>" +
+      "<p class=\"pj-aide\"><b>Connexion du compte parent</b> (le même que pour Quiz Math Foot) pour enregistrer en ligne" + NB + ":</p>" +
       "<input type=\"email\" id=\"pj-email\" placeholder=\"parent@exemple.fr\" autocomplete=\"username\">" +
       "<div class=\"pj-mdp\"><input type=\"password\" id=\"pj-mdp\" placeholder=\"Mot de passe\" autocomplete=\"current-password\">" +
       "<button type=\"button\" class=\"pj-oeil\" data-pj=\"oeil\" aria-label=\"Afficher ou masquer le mot de passe\">👁️</button></div></div>";
@@ -786,44 +613,55 @@
   function saisiePJ(e){
     var c = e.target.getAttribute("data-champ");
     if(!c || !brouillon) return;
-    var i = Number(e.target.getAttribute("data-i"));
-    if(brouillon.joueurs[i]) brouillon.joueurs[i][c] = e.target.value;
+    var i = indexSel();
+    if(i < 0) return;
+    brouillon.joueurs[i][c] = e.target.value;
+    /* met à jour l'étiquette de l'enfant sans tout redessiner (le curseur reste dans le champ) */
+    var b = fondPJ.querySelector(".pj-enfant.on");
+    if(b) b.textContent = (brouillon.joueurs[i].emoji || "🙂") + " " + (brouillon.joueurs[i].nom || "Nouveau");
   }
   function clicPJ(e){
+    if(e.target === fondPJ){ return; }
     var b = e.target.closest ? e.target.closest("[data-pj]") : null;
     if(!b || !brouillon) return;
     var action = b.getAttribute("data-pj");
     if(action === "fermer"){ fermerPJ(); return; }
     if(action === "oeil"){ var m = $("pj-mdp"); m.type = m.type === "password" ? "text" : "password"; return; }
+    if(action === "choisir"){ brouillon.sel = b.getAttribute("data-id"); rendrePJ(); return; }
     if(action === "ajouter"){
-      brouillon.joueurs.push({ id: "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: "", emoji: "🙂", theme: "classique" });
+      var nv = { id: "j" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), nom: "", emoji: "🙂", theme: "classique" };
+      brouillon.joueurs.push(nv); brouillon.sel = nv.id;
+      /* un nouvel enfant reçoit tous les jeux déjà réglés : il suffit ensuite d’en décocher */
+      brouillon.attributions.forEach(function(a){ if(a.joueurs.indexOf(nv.id) < 0) a.joueurs.push(nv.id); });
       rendrePJ();
-      var champs = fondPJ.querySelectorAll(".pj-nom"); if(champs.length) champs[champs.length - 1].focus();
+      var champ = fondPJ.querySelector(".pj-nom"); if(champ) champ.focus();
       return;
     }
+    var i = indexSel(); if(i < 0) return;
     if(action === "supprimer"){
-      var i = Number(b.getAttribute("data-i")), id = brouillon.joueurs[i].id;
+      var id = brouillon.joueurs[i].id;
       brouillon.joueurs.splice(i, 1);
       brouillon.attributions.forEach(function(a){ a.joueurs = a.joueurs.filter(function(x){ return x !== id; }); });
+      brouillon.sel = brouillon.joueurs[0] ? brouillon.joueurs[0].id : null;
       rendrePJ(); return;
     }
-    if(action === "theme"){
-      brouillon.joueurs[Number(b.getAttribute("data-i"))].theme = b.getAttribute("data-theme");
-      rendrePJ(); return;
-    }
+    if(action === "theme"){ brouillon.joueurs[i].theme = b.getAttribute("data-theme"); rendrePJ(); return; }
     if(action === "basculer"){
-      var href = b.getAttribute("data-href"), jid = b.getAttribute("data-id");
+      var href = b.getAttribute("data-href"), jid = brouillon.sel;
       var a = attributionDe(brouillon, href);
       if(!a){   /* 1er réglage de ce jeu : on part de « visible par tous » */
-        a = { href: href, joueurs: brouillon.joueurs.map(function(j){ return j.id; }) };
+        a = { href: href, joueurs: brouillon.joueurs.map(function(x){ return x.id; }) };
         brouillon.attributions.push(a);
       }
       var k = a.joueurs.indexOf(jid);
       if(k >= 0) a.joueurs.splice(k, 1); else a.joueurs.push(jid);
-      rendrePJ(); return;
+      var y = fondPJ.querySelector(".pj-boite") ? fondPJ.scrollTop : 0;
+      rendrePJ(); fondPJ.scrollTop = y;
+      return;
     }
     if(action === "enregistrer") enregistrerPJ();
   }
+
   function enregistrerPJ(){
     var err = $("pj-erreur"); err.textContent = "";
     var noms = {}, probleme = "";
@@ -888,7 +726,7 @@
   window.addEventListener("pageshow", function(e){ if(e.persisted){ afficherSelonJoueur(); } });
 })();
 </script>
-<!-- hub-commun v1.0 : bouton Mes jeux + Mode Parent partage -->
+<!-- hub-commun v1.3 : bouton Mes jeux + Mode Parent partage + joueurs centralises -->
 <script src="hub-commun.js"></script>
 </body>
 </html>
