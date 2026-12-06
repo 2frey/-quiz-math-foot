@@ -1,5 +1,9 @@
 <!DOCTYPE html>
-<!-- Quiz Math Foot - Version 18.13 (tableau vitesse×exactitude cliquable aussi dans "Lire le rapport") - 10/08/2026
+<!-- Quiz Math Foot - Version 18.14 (joueurs centralisés avec l’accueil du hub) - 05/12/2026
+     v18.14 : l’enfant choisi sur l’accueil du hub (hub-commun.js / HubJoueur, Firebase hub/joueurs) est reconnu :
+     son profil est ouvert directement, sans écran de choix du joueur. La liste « classe/liste » est tenue à jour
+     par l’Espace Parent du hub (hub-commun.js v1.6). Hors du hub : fonctionnement inchangé.
+     Version précédente : 18.13 (tableau vitesse×exactitude cliquable aussi dans "Lire le rapport") - 10/08/2026
      Base : version 18.12 (détail des calculs à la demande, historique retiré du rapport).
      Correctif v18.13 : la v18.12 n'avait rendu le tableau Vitesse × Exactitude cliquable que dans
      l'écran "Suivi" — pas dans "Lire le rapport", qui utilise la même carte mais était resté figé
@@ -32,7 +36,7 @@
      - Aucune migration de données nécessaire : toute l'info (calcul, résultat, temps) existait déjà
        dans u.history[].details, simplement jamais exposée de façon filtrable jusqu'ici.
      Ajout v18.11 : Fred n'est pas enseignant mais un père de famille qui aide ses propres enfants —
-     tout le texte visible à l'écran est corrigé en conséquence : "Mode Prof" → "Mode Parent",
+     tout le texte visible à l'écran est corrigé en conséquence : l’ancien libellé du mode → "Mode Parent",
      "élève(s)" → "joueur(s)", "Réservé à l'enseignant" → "Réservé au parent", les messages
      s'adressant à l'enfant ("Demande à ton professeur...") deviennent "Demande à tes parents...".
      Portée du changement : uniquement le texte affiché à l'écran (labels, boutons, messages) et les
@@ -732,7 +736,7 @@
         <button class="secondary no-print" onclick="afficherModeProf()">RETOUR</button>
     </div>
 
-    <div class="footer-version">Quiz Math Foot — v18.13 <span id="statut-connexion">🔄 connexion…</span></div>
+    <div class="footer-version">Quiz Math Foot — v18.14 <span id="statut-connexion">🔄 connexion…</span></div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -3143,6 +3147,24 @@ function importerEleve(event) {
     lecteur.readAsText(fichier);
     event.target.value = '';
 }
+
+// ========================= JOUEURS CENTRALISÉS (v18.14) =========================
+// L'enfant choisi sur l'accueil du hub (HubJoueur, chargé par hub-commun.js après ce script) est
+// ouvert directement. Seulement depuis l'écran de choix du joueur, jamais pendant une partie.
+function joueurHub() { try { return (window.HubJoueur && window.HubJoueur.actif()) || null; } catch (e) { return null; } }
+function ouvrirJoueurHub() {
+    const h = joueurHub();
+    if (!h) return false;
+    const ecranUtil = document.getElementById('ecran-utilisateur');
+    if (!ecranUtil || ecranUtil.classList.contains('hidden')) return false;
+    if (!donnees.users[h.nom]) { donnees.users[h.nom] = creerProfilParDefaut(); sauvegarderDonnees(h.nom); }
+    selectionnerUtilisateur(h.nom);
+    return true;
+}
+window.addEventListener('load', () => {
+    ouvrirJoueurHub();
+    if (window.HubJoueur) window.HubJoueur.surChangement(() => ouvrirJoueurHub());
+});
 
 // ========================= INITIALISATION =========================
 construireListeJoueurs();
