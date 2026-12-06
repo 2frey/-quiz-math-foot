@@ -4,6 +4,9 @@
   HISTORIQUE DES VERSIONS
   | Version | Date       | Modifications                                                                 |
   |---------|------------|-------------------------------------------------------------------------------|
+  | 2.1     | 2026-12-05 | v2.1 — Joueurs centralisés : l’enfant choisi sur l’accueil du hub (HubJoueur) est sélectionné       |
+  |         |            | automatiquement (plus de « Qui travaille ? ») ; la liste « classe/liste » est tenue à jour  |
+  |         |            | par l’Espace Parent du hub (script commun à jour). Hors du hub : inchangé.               |
   | 2.0     | 2026-10-03 | Synchronisation Firebase entre appareils : joueur choisi dans la liste de Quiz Math Foot,   |
   |         |            | séances et jeux enregistrés en ligne (une entrée = un document, sans conflit), récompense   |
   |         |            | et effacement réservés au parent (connexion email/mot de passe). Fonctionne hors ligne :    |
@@ -209,7 +212,7 @@
   <section class="panel" id="p-trophees"></section>
   <section class="panel" id="p-parent"></section>
 
-  <footer>Chrono Devoirs · v2.0 · 03/10/2026 · Synchronisé entre appareils quand la connexion le permet.</footer>
+  <footer>Chrono Devoirs · v2.1 · 05/12/2026 · Synchronisé entre appareils quand la connexion le permet.</footer>
 </div>
 
 <div id="fond"><div id="modal" role="dialog" aria-modal="true"></div></div>
@@ -221,7 +224,7 @@
 <script>
 "use strict";
 /* ============================ DONNÉES DE BASE ============================ */
-var VERSION='2.0';
+var VERSION='2.1';
 var KEY='chronoDevoirs_v2';
 var MATIERES=[
   {id:'maths',n:'Maths',e:'🧮'},{id:'francais',n:'Français',e:'📚'},{id:'lecture',n:'Lecture',e:'📖'},
@@ -1044,6 +1047,20 @@ function quitterParent(){
     firebase.auth().signOut().then(function(){return firebase.auth().signInAnonymously();}).then(function(){relancerEcoutes();renderParent();}).catch(function(){renderParent();});
   }else renderParent();
 }
+
+/* ============================ JOUEURS CENTRALISÉS (v2.1) ============================ */
+/* L'enfant choisi sur l'accueil du hub (HubJoueur, chargé par hub-commun.js après ce script) est
+   sélectionné automatiquement ; jamais pendant une séance en cours. */
+function joueurHub(){try{return (window.HubJoueur&&window.HubJoueur.actif())||null;}catch(e){return null;}}
+function choisirJoueurHub(){
+  var h=joueurHub();
+  if(!h||S.run||P.joueur===h.nom)return;
+  choisirJoueur(h.nom);
+}
+window.addEventListener('load',function(){
+  choisirJoueurHub();
+  if(window.HubJoueur)window.HubJoueur.surChangement(choisirJoueurHub);
+});
 
 /* ============================ DÉMARRAGE ============================ */
 recompute();updateHeader();renderChrono();demarrerFirebase();
