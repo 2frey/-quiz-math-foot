@@ -6,6 +6,7 @@
   HISTORIQUE DES VERSIONS
   | Version | Date       | Modifications                                                                  |
   |---------|------------|--------------------------------------------------------------------------------|
+  | 5.2     | 2026-12-06 | Retrait de « Chrono Devoirs » (chrono-devoirs.html), remplacé par « Défi Devoirs »  |
   | 5.1     | 2026-12-05 | Espace Parent plein écran (maquette B) géré par hub-commun.js v1.4 : onglets   |
   |         |            | en bas, enregistrement automatique. L'accueil n'a plus ni résumé parent, ni     |
   |         |            | fenêtre « Joueurs et jeux », ni connexion Firebase propre : il lit la liste      |
@@ -152,7 +153,7 @@
     <div id="sections-e" role="tabpanel"></div>
   </main>
 
-  <footer>Mes jeux pour apprendre — v5.1 (en ligne)</footer>
+  <footer>Mes jeux pour apprendre — v5.2 (en ligne)</footer>
 </div>
 
 <script>
@@ -167,7 +168,7 @@
     { id:"entrainement", esp:"e", titre:"🎯 Je m'entraîne", pastille:"maths" },
     { id:"anglais", esp:"e", titre:"🗣️ English", pastille:"anglais" },
     { id:"lecons", esp:"e", titre:"🔬 Je vérifie mes leçons", pastille:"sciences" },
-    { id:"devoirs", esp:"e", titre:"⏱️ Mes devoirs", pastille:"chrono & méthode" },
+    { id:"devoirs", esp:"e", titre:"⏱️ Mes devoirs", pastille:"défi & méthode" },
     { id:"routine", esp:"e", titre:"☀️ Ma routine", pastille:"missions du jour" }
   ];
   var TOOLS = [
@@ -179,7 +180,6 @@
     { esp:"e", sec:"anglais", emoji:"🗣️", titre:"English Quest", texte:"10 missions pour réviser les jours, la date, to be, les pays et les nationalités avant le test !", couleur:"bleu", href:"revision-anglais-cm2.html", etiquette:"Test n°6", bouton:"▶ Jouer", ajout:"2026-11-08" },
     { esp:"e", sec:"lecons", emoji:"🌱", titre:"Évaluation Sciences", texte:"Graines et plantes : réponds aux questions et découvre ton score !", couleur:"vert", href:"evaluation-plantes-cm1.html", etiquette:"Évaluation", bouton:"▶ Commencer", ajout:"2026-11-07" },
     { esp:"e", sec:"lecons", emoji:"💬", titre:"Expressions imagées", texte:"Avoir un poil dans la main, prendre la mouche… Trouve le sens des 11 expressions de la leçon !", couleur:"violet", href:"expressions-imagees.html", etiquette:"Français", bouton:"▶ Jouer", ajout:"2026-12-02" },
-    { esp:"e", sec:"devoirs", emoji:"⏱️", titre:"Chrono Devoirs", texte:"Chronomètre tes devoirs, bats ton record, gagne des points et des badges. Avec des astuces pour bien travailler !", couleur:"bleu", href:"chrono-devoirs.html", etiquette:"Devoirs", bouton:"▶ C'est parti" },
     { esp:"e", sec:"routine", emoji:"💍", titre:"Sonic Quest du Matin", texte:"Chaque tâche accomplie rapporte des anneaux dorés. Débloque tes récompenses !", couleur:"bleu", href:"sonic-quest-du-matin.html", etiquette:"Matin", bouton:"▶ C'est parti" },
     { esp:"e", sec:"routine", emoji:"⚡", titre:"Level Up Zone", texte:"Accomplis tes missions, gagne de l'XP et monte de niveau.", couleur:"violet", href:"level-up-zone.html", etiquette:"XP", bouton:"▶ C'est parti" }
   ];
