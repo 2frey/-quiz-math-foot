@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <!--
   Résolution de problèmes — CM1/CM2
+  v1.9 (05/12/2026) : joueurs et résultats centralisés — l’enfant choisi sur l’accueil du hub (HubJoueur) est reconnu
+                      et va directement au choix du thème ; chaque session est envoyée à l’historique du hub
+                      (HubHistorique → Firebase). Hors du hub : fonctionnement inchangé.
   v1.8 (08/11/2026) : Mode Parent > Analyse / Réglages : bouton « Rapport pour analyse » (rapport lisible + JSON versionné,
                       à copier et transmettre à Claude ; nécessite hub-commun.js ; données et clés de stockage inchangées)
   v1.7 (27/09/2026) : vocabulaire harmonisé — « Mode Parent », « Espace parent », « joueur(s) »
@@ -834,7 +837,26 @@ function afficherEcran(id){
   document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
   document.getElementById(id).classList.add("active");
 }
-function allerEcranAccueil(){ construireListeElevesLogin(); afficherEcran("screen-accueil"); }
+/* v1.9 : enfant choisi sur l'accueil du hub (HubJoueur) -> créé ici et sélectionné automatiquement */
+function joueurHub(){ try{ return (window.HubJoueur && window.HubJoueur.actif()) || null; }catch(e){ return null; } }
+function synchroHub(){
+  const h = joueurHub(); if(!h) return null;
+  const cle = CLES.ELEVES + "_hub";
+  let liens = {}; try{ liens = JSON.parse(localStorage.getItem(cle) || "{}"); }catch(e){}
+  const ancien = liens[h.id], eleves = chargerEleves();
+  if(ancien && ancien !== h.nom && eleves[ancien] && !eleves[h.nom]){
+    eleves[h.nom] = eleves[ancien]; delete eleves[ancien]; sauverEleves(eleves);
+    sauverSessions(chargerSessions().map(x => { if(x.eleve === ancien) x.eleve = h.nom; return x; }));
+  }
+  garantirEleve(h.nom);
+  liens[h.id] = h.nom; try{ localStorage.setItem(cle, JSON.stringify(liens)); }catch(e){}
+  return h;
+}
+function allerEcranAccueil(){
+  const h = synchroHub();
+  if(h){ etat.elevePrenom = h.nom; allerEcranTheme(); return; }
+  construireListeElevesLogin(); afficherEcran("screen-accueil");
+}
 function quitterSessionEnCours(){
   const enCours = etat.problemes.length > 0;
   document.getElementById("voile-aide").classList.remove("active");
@@ -1262,6 +1284,25 @@ function terminerSession(){
   });
   sauverSessions(sessions);
 
+  /* v1.9 : session envoyée à l'historique du hub (centralisé dans Firebase) */
+  try{
+    if(window.HubHistorique){
+      const pb = etat.problemes;
+      window.HubHistorique.enregistrer({ outil:"resolution_problemes_cm1", titre:"Résolution de problèmes", version:"v1.9",
+        joueur: etat.elevePrenom || "joueur", score: score, total: pb.length,
+        dureeSec: pb.reduce((t, it) => t + (it.tempsSec || 0), 0), theme: etat.themeChoisi, niveau: etat.niveauChoisi,
+        competences: [
+          { label:"Calcul juste", ok: pb.filter(it => it.calculCorrect).length, n: pb.length },
+          { label:"Phrase réponse juste", ok: pb.filter(it => it.phraseCorrect).length, n: pb.length }
+        ],
+        aRevoir: pb.map((it, i) => ({ it:it, i:i })).filter(x => !x.it.valide).map(x => ({ q: x.i + 1, texte: x.it.ref.titre,
+          correction: (x.it.calculCorrect ? "" : "Calcul à revoir. ") + (x.it.phraseCorrect ? "" : "Phrase réponse à revoir.") })),
+        questions: pb.map((it, i) => ({ n: i + 1, ref: it.ref.id, comp: it.ref.theme, compLabel: it.ref.theme, type:"probleme",
+          enonce: it.ref.titre, reponse: (it.calculSaisi || "") + " | " + (it.phraseSaisie || ""), attendu: "", ok: !!it.valide,
+          tempsSec: it.tempsSec, aide: it.aideOuvertures || 0 })) });
+    }
+  }catch(e){ console.warn("Historique du hub indisponible", e); }
+
   afficherEcran("screen-recap");
 }
 
@@ -1541,6 +1582,11 @@ function reinitialiserDonnees(){
    ============================================================ */
 window.addEventListener("DOMContentLoaded", function(){
   allerEcranAccueil();
+});
+/* v1.9 : le script commun du hub se charge après ce script -> on vérifie l'enfant quand il est prêt */
+window.addEventListener("load", function(){
+  const e = document.querySelector(".screen.active, .ecran.actif, [id^='screen-'].active");
+  if(joueurHub() && (!e || e.id === "screen-accueil")) allerEcranAccueil();
 });
 </script>
 <!-- hub-commun v1.0 : bouton Mes jeux + Mode Parent partage -->

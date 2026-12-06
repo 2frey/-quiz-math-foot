@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="hub" content='{"titre":"Évaluation Sciences","texte":"Graines et plantes : réponds aux questions et découvre ton score !","emoji":"🌱","couleur":"vert","section":"lecons","section_titre":"🔬 Je vérifie mes leçons","pastille":"sciences","avant":"devoirs","etiquette":"Évaluation","bouton":"▶ Commencer"}'>
 <meta name="hub-parent" content="partage">
-<title>Évaluation Sciences CM1 — Graines et plantes — v1.5</title>
-<!-- Évaluation Sciences CM1 : les besoins des graines et des plantes — VERSION 1.5 -->
+<title>Évaluation Sciences CM1 — Graines et plantes — v1.6</title>
+<!-- Évaluation Sciences CM1 : les besoins des graines et des plantes — VERSION 1.6
+     v1.6 (05/12/2026) : joueurs centralisés — l’enfant choisi sur l’accueil du hub (HubJoueur) est reconnu :
+     son prénom est rempli automatiquement (plus de prénom à taper) ; hors du hub, le champ prénom reste. -->
 <style>
 :root{--vert:#2e7d32;--vert-clair:#e8f5e9;--vert-bord:#81c784;--bleu:#1e5fa8;--bleu-clair:#e3f0fc;--ambre:#fff3e0;--ambre-bord:#f0a35e;--encre:#1f2d3d;--papier:#fffef9}
 *{box-sizing:border-box}
@@ -113,7 +115,7 @@ table.exp,table.bilan{width:100%;border-collapse:collapse;background:#fff;font-s
 
 <script src="hub-commun.js"></script>
 <script>
-var VERSION='v1.5';
+var VERSION='v1.6';
 var NB='\u00a0';
 function fr(s){return String(s).replace(/ ([?!:;»])/g,NB+'$1').replace(/(«) /g,'$1'+NB);}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
@@ -199,6 +201,10 @@ function showStart(){
     <div class="actions"><button class="btn sec" onclick="doPrint(false)">🖨️ Version papier</button><button class="btn sec" onclick="doPrint(true)">🖨️ Corrigé (parent)</button></div>
     ${last}
   </section>`);
+  /* v1.6 : enfant choisi sur l'accueil du hub -> prénom rempli automatiquement */
+  var hj=null; try{hj=window.HubJoueur&&window.HubJoueur.actif();}catch(e){}
+  if(hj){var inp=$('pname'),lab=document.querySelector('label[for="pname"]');inp.value=hj.nom;inp.readOnly=true;inp.style.display='none';
+    if(lab){lab.outerHTML='<p class="consigne">'+esc((hj.emoji||'🙂')+' C’est '+hj.nom+' qui joue')+'</p>';}}
   if(window.HubParent){majParentInfo();}else if(S.parent){$('ptog').classList.add('sel');$('pbox').textContent='✓';}
 }
 function parentOn(){return window.HubParent?window.HubParent.actif():S.parent;}

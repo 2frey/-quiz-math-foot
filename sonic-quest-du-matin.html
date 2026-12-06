@@ -1,5 +1,7 @@
 <!DOCTYPE html>
-<!-- Sonic Quest du Matin — v4.1 — 09/11/2026
+<!-- Sonic Quest du Matin — v4.2 — 05/12/2026
+     v4.2 : joueurs centralisés — la liste des joueurs (tâches partagées) vient de l’accueil du hub (HubJoueur, Firebase) ;
+            plus besoin de créer les enfants ici (hors du hub : fonctionnement inchangé)
      v4.1 : intégration de hub-commun.js (barre « ← Retour aux jeux » commune au hub) ;
             meta hub-parent=propre (pas de cadenas partagé, l'outil a son propre Mode Parent) ;
             bouton Retour maison retiré (doublon avec la barre du hub)
@@ -264,7 +266,7 @@
 
   <footer>
     <button class="btn-parent" id="btnModeParent">👨‍👩‍👧 Mode Parent</button>
-    <div class="version">Sonic Quest du Matin — v4.1</div>
+    <div class="version">Sonic Quest du Matin — v4.2</div>
   </footer>
 </div>
 
@@ -334,7 +336,7 @@
 <script>
 (function(){
 
-  const VERSION = "4.1";
+  const VERSION = "4.2";
 
   const TACHES_PAR_DEFAUT = [
     {id:"table", icone:"🍽️", nom:"Débarrasser et nettoyer la table du petit-déj", groupe:"matin"},
@@ -787,7 +789,7 @@
         </span></div>`;
       }
     });
-    html += `<div class="titre-p">➕ Ajouter un joueur</div>
+    html += `${(function(){try{return window.HubJoueur&&window.HubJoueur.liste().length;}catch(e){return 0;}})()?'<p class="aide-p">🔗 Les joueurs viennent de l’accueil du hub (🔒 Parent → 👥 Enfants) : ils se mettent à jour tout seuls.</p>':''}<div class="titre-p">➕ Ajouter un joueur</div>
       <div class="rangee"><input type="text" id="inputNouveauJoueur" placeholder="Prénom" maxlength="16">
       <button class="mini-btn" data-action="ajouter-joueur">Ajouter</button></div>
       <p class="aide-p">Il faut au moins un joueur. Supprimer un joueur ne supprime pas l'historique déjà enregistré.</p>`;
@@ -1205,6 +1207,22 @@
       .slice(0,20) + "_" + Date.now();
   }
 
+
+  /* JOUEURS CENTRALISÉS : la liste des joueurs (tâches partagées) vient de l'accueil du hub (HubJoueur, Firebase).
+     Le script commun du hub se charge après ce script : on synchronise quand la page est prête. */
+  function synchroParticipantsHub(){
+    var l = [];
+    try{ l = (window.HubJoueur && window.HubJoueur.liste()) || []; }catch(e){ l = []; }
+    if(!l.length) return;
+    var noms = l.map(function(j){ return j.nom; });
+    if(JSON.stringify(noms) === JSON.stringify(participants)) return;
+    participants = noms; storageSet("sq_participants", participants); render();
+  }
+  window.addEventListener("load", function(){
+    synchroParticipantsHub();
+    if(window.HubJoueur) window.HubJoueur.surChangement(synchroParticipantsHub);
+  });
+  
   init();
 })();
 </script>
