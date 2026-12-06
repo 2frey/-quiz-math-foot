@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Défi Devoirs — v1.0</title>
+<title>Défi Devoirs — v1.1</title>
 <meta name="hub" content='{"titre":"Défi Devoirs","texte":"Note tes devoirs, fais-les un par un et bats ton record sans rien oublier.","emoji":"🎯","couleur":"bleu","section":"devoirs","etiquette":"Devoirs","bouton":"▶ C’est parti"}'>
 <meta name="hub-parent" content="propre">
 <style>
@@ -98,7 +98,7 @@ table.t th,table.t td{border-bottom:1px solid #E3EEF9;padding:6px 4px;text-align
     <div class="qui" id="qui"></div>
   </header>
   <main id="ecran"></main>
-  <footer>Défi Devoirs · v1.0 · 06/12/2026</footer>
+  <footer>Défi Devoirs · v1.1 · 06/12/2026</footer>
 </div>
 <div id="fond"><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
@@ -106,11 +106,12 @@ table.t th,table.t td{border-bottom:1px solid #E3EEF9;padding:6px 4px;text-align
 
 <script>
 "use strict";
-/* Défi Devoirs v1.0 (06/12/2026) — remplace Chrono Devoirs.
+/* Défi Devoirs v1.1 (06/12/2026) — v1.1 : devoirs et séances synchronisés (Firebase), validation par le compte parent depuis n'importe quel appareil, alerte ntfy cliquable.
+   v1.0 (06/12/2026) — remplace Chrono Devoirs.
    Saisie des devoirs par l'enfant, contrôle par le parent, une tâche à la fois, pauses et temps perdu.
    Données : localStorage (cet appareil) ; résultats des séances envoyés au hub (HubHistorique -> Firebase).
    Alerte parent : application ntfy (canal saisi dans le Mode Parent, jamais écrit dans ce code). */
-var VERSION = '1.0';
+var VERSION = '1.1';
 var CLE = 'defiDevoirs_v1';
 var MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 var JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
@@ -175,7 +176,7 @@ function typo(root){
 }
 
 /* ============================ DONNÉES ============================ */
-function defauts(){return {v:1,joueurs:{},reglages:{seuil:2,ntfy:'',alerteFin:true,vacances:[],leconsAjout:{},leconsMasquees:{}},code:null,local:{choisi:null,liste:[]},run:null};}
+function defauts(){return {v:1,joueurs:{},reglages:{seuil:2,ntfy:'',alerteFin:true,vacances:[],leconsAjout:{},leconsMasquees:{}},code:null,local:{choisi:null,liste:[]},run:null,aSuppr:[]};}
 var D=charger();
 function charger(){
   try{var o=JSON.parse(localStorage.getItem(CLE));if(o&&o.v===1){var d=defauts();for(var k in d)if(!(k in o))o[k]=d[k];for(var r in d.reglages)if(!(r in o.reglages))o.reglages[r]=d.reglages[r];return o;}}catch(e){}
@@ -368,13 +369,13 @@ function ajouterDevoir(){
   if((t==='lecon'||t==='poesie')&&f.libre){var cm=t==='poesie'?'poesie':SA.mat;F.titres[cm]=F.titres[cm]||[];if(F.titres[cm].indexOf(f.titre)<0)F.titres[cm].unshift(f.titre);F.titres[cm]=F.titres[cm].slice(0,30);}
   if(SA.edit){
     var x=F.devoirs.filter(function(d){return d.id===SA.edit;})[0];
-    if(x){for(var k in o)x[k]=o[k];x.etat='a_valider';x.verifie=false;}
+    if(x){for(var k in o)x[k]=o[k];x.etat='a_valider';x.verifie=false;x.pending=true;}
     toast('Correction enregistrée');
   }else{
     o.id=uid();o.etat='a_valider';o.verifie=false;o.fait=false;o.saisiLe=Date.now();
-    F.devoirs.push(o);SA.nouveaux.push(o.id);toast('Devoir ajouté');
+    o.pending=true;F.devoirs.push(o);SA.nouveaux.push(o.id);toast('Devoir ajouté');
   }
-  sauver();
+  sauver();pousser();
   SA.type=null;SA.f={};SA.cible=null;SA.err='';SA.edit=null;SA.mat=null;
   rendre();
 }
@@ -479,9 +480,10 @@ function validerTache(){
   if(n<tot){$('errAC').textContent='Coche les deux cases : sinon, continue encore un peu.';return;}
   var r=D.run,t=tacheCourante(),sec=tempsTache();
   fermerModal();
-  t.fait=true;t.faitLe=Date.now();t.tempsSec=sec;
+  t.fait=true;t.faitLe=Date.now();t.tempsSec=sec;t.pending=true;
   r.taches[t.id]=sec;r.faits.push(t.id);r.idx++;r.cumul=0;r.seg=maintenant();
   sauver();
+  pousser();
   if(r.idx<r.ordre.length)toast('Bravo ! Tâche suivante');
   rendre();
 }
@@ -528,7 +530,7 @@ function terminerSeance(){
   var ratio=se.travailSec?se.perduSec/(se.travailSec+se.perduSec):1;
   se.record=se.nbFaits>=2&&prec.length>0&&prec.every(function(x){return ratio<x.perduSec/Math.max(1,x.travailSec+x.perduSec);});
   se.badges=badgesDe(se);
-  F.seances.push(se);D.run=null;sauver();
+  se.pending=true;F.seances.push(se);D.run=null;sauver();pousser();
   try{
     if(window.HubHistorique)HubHistorique.enregistrer({outil:'defi-devoirs',titre:'Défi Devoirs',version:VERSION,joueur:j.nom,score:se.tenus,total:se.nbTaches,dureeSec:Math.round(se.travailSec+se.perduSec),
       tempsPerduSec:Math.round(se.perduSec),pauses:se.pauses.length,incomprehensions:se.incompr.length,zeroOubli:se.zeroOubli,
@@ -562,7 +564,8 @@ VUES.progres=function(){
 function alerteParent(msg){
   var c=(D.reglages.ntfy||'').trim();
   if(!c||typeof fetch!=='function')return Promise.resolve(false);
-  return fetch('https://ntfy.sh/'+encodeURIComponent(c),{method:'POST',body:msg,headers:{'Tags':'books'}}).then(function(r){return r.ok;}).catch(function(){return false;});
+  var h={'Tags':'books'};if(/^https:/.test(location.href))h['Click']=location.origin+location.pathname+'?parent=valider';
+  return fetch('https://ntfy.sh/'+encodeURIComponent(c),{method:'POST',body:msg,headers:h}).then(function(r){return r.ok;}).catch(function(){return false;});
 }
 
 /* ============================ MODE PARENT ============================ */
@@ -573,12 +576,19 @@ function setParent(v){try{if(v)sessionStorage.setItem(CLE_SESS,'1');else session
 var apresCode=null;
 function demanderCode(suite){
   apresCode=suite||null;
-  if(parentActif()){var f=apresCode;apresCode=null;if(f)f();return;}
-  var cree=!D.code,h='<h2>'+(cree?'Mode Parent : créez votre code':'Mode Parent')+'</h2>';
-  h+='<p class="petit">'+(cree?'Choisissez un code (4 caractères minimum). Il protège la validation et les réglages.':'Entrez le code parent.')+'</p>';
+  if(parentActif()||FB.parent){setParent(true);var f=apresCode;apresCode=null;if(f)f();return;}
+  var cree=!D.code,h='<h2>Mode Parent</h2>';
+  if(FB.auth){
+    h+='<div class="carte"><h3 style="margin-top:0">Compte parent (tous les appareils)</h3><input type="text" id="pMail" autocomplete="username" placeholder="parent@exemple.fr" inputmode="email">';
+    h+='<div class="oeil" style="margin-top:8px"><input type="password" id="pMdp" autocomplete="current-password" placeholder="Mot de passe du compte"><button data-act="oeil" data-arg="pMdp" aria-label="Afficher">👁️</button></div>';
+    h+='<div class="coche" id="pGarder" data-act="garder"><div class="b">✓</div><div>Rester connecté sur cet appareil <span class="petit">(pas sur la tablette de l’enfant)</span></div></div>';
+    h+='<button class="btn-p" style="width:100%" data-act="connecterParent">Se connecter</button></div>';
+    h+='<h3>Ou code parent de cet appareil</h3>';
+  }else h+='';
+  h+='<p class="petit" style="margin-top:0">'+(cree?'Créez le code de cet appareil':'Code de cet appareil')+'</p>';
   h+='<div class="oeil"><input type="password" id="code1" autocomplete="off" inputmode="numeric" placeholder="Code"><button data-act="oeil" data-arg="code1" aria-label="Afficher le code">👁️</button></div>';
   if(cree)h+='<div class="oeil" style="margin-top:8px"><input type="password" id="code2" autocomplete="off" inputmode="numeric" placeholder="Confirmez le code"><button data-act="oeil" data-arg="code2" aria-label="Afficher le code">👁️</button></div>';
-  h+='<div class="err" id="errCode"></div><div class="rangee"><button data-act="fermer">Annuler</button><button class="btn-p" data-act="'+(cree?'creerCode':'entrerCode')+'">Valider</button></div>';
+  h+='<div class="err" id="errCode"></div><div class="rangee"><button data-act="fermer">Annuler</button><button'+(FB.auth?'':' class="btn-p"')+' data-act="'+(cree?'creerCode':'entrerCode')+'">'+(cree?'Créer le code':'Entrer')+'</button></div>';
   if(!cree)h+='<button class="parent-lien" data-act="codeOublie">Code oublié ?</button>';
   modal(h);
 }
@@ -593,7 +603,7 @@ function entrerCode(){
   setParent(true);fermerModal();var f=apresCode;apresCode=null;if(f)f();
 }
 function ouvrirParent(){demanderCode(function(){var l=joueursAvecDonnees();if(!PV.joueur||l.indexOf(PV.joueur)<0)PV.joueur=(joueur()||{}).id||l[0]||null;aller('parent');});}
-function joueursAvecDonnees(){var ids=listeJoueurs().map(function(j){return j.id;});Object.keys(D.joueurs).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k);});return ids;}
+function joueursAvecDonnees(){var ids=listeJoueurs().map(function(j){return j.id;});if(FB.parent)Object.keys(REMOTE.par).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k);});Object.keys(D.joueurs).forEach(function(k){if(ids.indexOf(k)<0)ids.push(k);});return ids;}
 var ONGLETS=[['valider','✅ À valider'],['historique','🗓️ Historique'],['analyse','📊 Analyse'],['rapport','📝 Rapport'],['reglages','⚙️ Réglages'],['donnees','🗂️ Données']];
 VUES.parent=function(){
   if(!parentActif())return VUES.accueil();
@@ -612,8 +622,10 @@ VUES.parent=function(){
 var PARENT={};
 PARENT.valider=function(){
   if(!PV.joueur)return '<div class="carte"><p>Aucun joueur.</p></div>';
-  var F=fiche(PV.joueur),av=F.devoirs.filter(function(t){return t.etat!=='valide';}).sort(function(a,b){return a.jour<b.jour?-1:1;});
-  var h='<div class="carte"><h3 style="margin-top:0">Devoirs notés à contrôler ('+av.length+')</h3>';
+  var F=donnees(PV.joueur),av=F.devoirs.filter(function(t){return t.etat!=='valide';}).sort(function(a,b){return a.jour<b.jour?-1:1;});
+  var h='<p class="petit">'+statutSync()+'</p>';
+  if(!FB.parent&&FB.etat!=='local')h+='<div class="carte" style="background:#FAEEDA;color:#633806;border-color:#FAC775">Validation enregistrée sur cet appareil seulement. Connectez le compte parent (onglet Réglages) pour valider sur tous les appareils.</div>';
+  h+='<div class="carte"><h3 style="margin-top:0">Devoirs notés à contrôler ('+av.length+')</h3>';
   if(!av.length)h+='<p class="petit">Rien à valider.</p>';
   else h+='<p class="petit">Comparez avec le cahier de textes.</p>';
   av.forEach(function(t){h+='<div class="ligne"><div class="t"><b>'+libJour(t.jour,true)+'</b> · '+mat(t.mat).e+' '+esc(mat(t.mat).n)+'<div class="petit">'+esc(desc(t))+(t.verifie?' · vérifié par le joueur':'')+'</div></div><button data-act="pValider" data-arg="'+t.id+'" aria-label="Valider">✅</button><button data-act="pSuppr" data-arg="'+t.id+'" aria-label="Supprimer">🗑️</button></div>';});
@@ -629,7 +641,7 @@ PARENT.valider=function(){
   return h;
 };
 PARENT.historique=function(){
-  var F=fiche(PV.joueur||'local'),l=F.seances.slice().reverse(),h='<div class="carte"><h3 style="margin-top:0">Séances ('+l.length+')</h3>';
+  var F=donnees(PV.joueur||'local'),l=F.seances.slice().reverse(),h='<div class="carte"><h3 style="margin-top:0">Séances ('+l.length+')</h3>';
   if(!l.length)return h+'<p class="petit">Aucune séance.</p></div>';
   l.forEach(function(s){
     var cpt={};s.pauses.forEach(function(p){cpt[p.motif]=(cpt[p.motif]||0)+1;});
@@ -642,7 +654,7 @@ PARENT.historique=function(){
   return h+'</div>';
 };
 function analyse(jid){
-  var F=fiche(jid),S=F.seances,a={n:S.length,travail:0,perdu:0,aide:0,motifs:{},incMat:{},parMat:{},tenus:0,taches:0,zero:0};
+  var F=donnees(jid),S=F.seances,a={n:S.length,travail:0,perdu:0,aide:0,motifs:{},incMat:{},parMat:{},tenus:0,taches:0,zero:0};
   S.forEach(function(s){a.travail+=s.travailSec;a.perdu+=s.perduSec;a.aide+=s.aideSec||0;if(s.zeroOubli)a.zero++;
     s.pauses.forEach(function(p){var m=a.motifs[p.motif]=a.motifs[p.motif]||{n:0,sec:0};m.n++;m.sec+=p.sec;});
     s.incompr.forEach(function(p){a.incMat[p.mat]=(a.incMat[p.mat]||0)+1;});
@@ -673,7 +685,7 @@ PARENT.analyse=function(){
   return h+'</table></div></div>';
 };
 function texteRapport(jid){
-  var F=fiche(jid),a=analyse(jid),L=[];
+  var F=donnees(jid),a=analyse(jid),L=[];
   L.push('# Rapport Défi Devoirs v'+VERSION+' — '+nomDe(jid)+' — édité le '+fmtDateHeure(Date.now()));
   L.push('Format : defi-devoirs-rapport v1 (évolutif)');
   L.push('');
@@ -723,7 +735,7 @@ PARENT.reglages=function(){
     D.local.liste.forEach(function(j){h+='<div class="ligne"><div class="t">'+esc(j.nom)+'</div><button data-act="jRenommer" data-arg="'+j.id+'" aria-label="Renommer">✏️</button><button data-act="jSuppr" data-arg="'+j.id+'" aria-label="Supprimer">🗑️</button></div>';});
     h+='<div class="oeil"><input type="text" id="nvJoueur" maxlength="30" placeholder="Prénom"><button data-act="jAjout">Ajouter</button></div><div class="err" id="jErr"></div>';
   }
-  h+='</div><div class="carte"><h3 style="margin-top:0">Code parent</h3><button style="width:100%" data-act="changerCode">🔐 Changer le code</button></div>';
+  h+='</div><div class="carte"><h3 style="margin-top:0">Compte parent</h3><p class="petit">'+statutSync()+'</p>'+(FB.parent?'<button style="width:100%" data-act="deconnecterCompte">Se déconnecter du compte parent</button>':'<p class="petit">Pour valider depuis n’importe quel appareil, quittez le Mode Parent puis rouvrez-le avec le compte parent.</p>')+'</div><div class="carte"><h3 style="margin-top:0">Code parent</h3><button style="width:100%" data-act="changerCode">🔐 Changer le code</button></div>';
   return h;
 };
 PARENT.donnees=function(){
@@ -733,6 +745,135 @@ PARENT.donnees=function(){
   joueursAvecDonnees().forEach(function(id){h+=chip('resetJ',id,esc(nomDe(id)));});
   return h+'</div></div>';
 };
+
+/* ============================ SYNCHRONISATION FIREBASE (v1.1) ============================ */
+/* Même projet et même application Firebase (« hubc ») que le hub : un parent connecté à son compte
+   dans l'Espace Parent du hub est reconnu ici sans nouvelle connexion. Données : applis/defi-devoirs/elements.
+   L'enfant crée et met à jour ses devoirs et séances ; seul le compte parent écrit la validation (champ parent). */
+var FB_CONFIG={apiKey:"AIzaSyAP8dleVoF3ejPe4R4Q5ef8HpY1QQSIwtg",authDomain:"quizz-multiplication.firebaseapp.com",projectId:"quizz-multiplication",storageBucket:"quizz-multiplication.firebasestorage.app",messagingSenderId:"869707235327",appId:"1:869707235327:web:cc122791ba8727687a71ca"};
+var FB={app:null,auth:null,db:null,etat:'local',parent:false,unsubs:[],envoi:false};
+var REMOTE={par:{},pret:false};
+var APPLI='defi-devoirs';
+function chargerScript(src){return new Promise(function(ok,ko){var s=document.createElement('script');s.src=src;s.async=true;s.onload=ok;s.onerror=function(){ko(new Error(src));};document.head.appendChild(s);});}
+function chargerFirebase(){
+  var base='https://www.gstatic.com/firebasejs/10.12.2/';
+  var p=(window.firebase&&window.firebase.initializeApp)?Promise.resolve():chargerScript(base+'firebase-app-compat.js');
+  return p.then(function(){var l=[];if(!window.firebase.auth)l.push(chargerScript(base+'firebase-auth-compat.js'));if(!window.firebase.firestore)l.push(chargerScript(base+'firebase-firestore-compat.js'));return Promise.all(l);});
+}
+function demarrerFb(){
+  if(location.protocol==='file:'||!window.Promise||typeof fetch!=='function'){FB.etat='local';return;}
+  FB.etat='chargement';
+  chargerFirebase().then(function(){
+    var fb=window.firebase,app=null;
+    for(var i=0;i<fb.apps.length;i++)if(fb.apps[i].name==='hubc')app=fb.apps[i];
+    if(!app){try{app=fb.initializeApp(FB_CONFIG,'hubc');}catch(e){app=fb.app('hubc');}}
+    FB.app=app;FB.auth=app.auth();FB.db=app.firestore();
+    var attente=null;
+    FB.auth.onAuthStateChanged(function(u){
+      clearTimeout(attente);
+      if(!u){
+        FB.parent=false;FB.etat='connexion';
+        attente=setTimeout(function(){if(!FB.auth.currentUser)FB.auth.signInAnonymously().catch(function(){FB.etat='hors-ligne';majVue();});},2500);
+        return;
+      }
+      FB.parent=!u.isAnonymous;FB.etat='en-ligne';
+      ecouterFb();pousser();
+      if(FB.parent&&apresCode&&$('fond').className==='on'){var f=apresCode;apresCode=null;fermerModal();setParent(true);f();}
+      majVue();
+    });
+  }).catch(function(){FB.etat='hors-ligne';});
+}
+function refEl(id){return FB.db.collection('applis').doc(APPLI).collection('elements').doc(String(id));}
+function enLigne(){return FB.etat==='en-ligne'&&!!FB.db;}
+function majVue(){
+  if($('fond').className==='on')return;
+  var a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'))return;
+  if(ECRAN==='accueil'||ECRAN==='faire'||ECRAN==='progres'||ECRAN==='parent'||ECRAN==='choixJoueur')rendre();
+}
+function ecouterFb(){
+  FB.unsubs.forEach(function(u){try{u();}catch(e){}});FB.unsubs=[];
+  var col=FB.db.collection('applis').doc(APPLI).collection('elements');
+  if(FB.parent){
+    FB.unsubs.push(col.onSnapshot(function(q){
+      var par={};
+      q.forEach(function(doc){var x=doc.data()||{},j=x.joueur;if(!j)return;var f=par[j]=par[j]||{devoirs:[],seances:[],titres:{}};var o=JSON.parse(JSON.stringify(x.d||{}));o.id=doc.id;
+        if(x.type==='devoir'){o.etat=x.parent?'valide':'a_valider';f.devoirs.push(o);}else if(x.type==='seance'){o.valideParent=!!x.parent;f.seances.push(o);}});
+      Object.keys(par).forEach(function(j){par[j].seances.sort(function(a,b){return (a.date||0)-(b.date||0);});});
+      REMOTE.par=par;REMOTE.pret=true;majVue();
+    },function(){FB.etat='refus';majVue();}));
+  }else{
+    var j=joueur();if(!j)return;
+    FB.unsubs.push(col.where('joueur','==',j.id).onSnapshot(function(q){fusionner(j.id,q);},function(){FB.etat='refus';majVue();}));
+  }
+}
+/* Fusion côté enfant : validations du parent, suppressions du parent, saisies faites sur un autre appareil. */
+function fusionner(jid,q){
+  var F=fiche(jid),vus={},chg=false;
+  q.forEach(function(doc){
+    var x=doc.data()||{},id=doc.id;vus[id]=1;
+    if(x.type==='devoir'){
+      var t=F.devoirs.filter(function(d){return d.id===id;})[0];
+      if(!t){if(D.aSuppr.indexOf(id)>=0)return;t=JSON.parse(JSON.stringify(x.d||{}));t.id=id;t.synced=true;t.etat=x.parent?'valide':'a_valider';F.devoirs.push(t);chg=true;return;}
+      t.synced=true;
+      if(x.parent&&t.etat!=='valide'){t.etat='valide';chg=true;}
+      var d=x.d||{};if(d.fait&&!t.fait){t.fait=true;t.faitLe=d.faitLe;t.tempsSec=d.tempsSec;chg=true;}
+    }else if(x.type==='seance'){
+      var s=F.seances.filter(function(z){return z.id===id;})[0];
+      if(!s){s=JSON.parse(JSON.stringify(x.d||{}));s.id=id;s.synced=true;s.valideParent=!!x.parent;F.seances.push(s);F.seances.sort(function(a,b){return (a.date||0)-(b.date||0);});chg=true;return;}
+      s.synced=true;if(!!x.parent!==!!s.valideParent&&x.parent){s.valideParent=true;chg=true;}
+    }
+  });
+  var enCours=D.run?D.run.ordre:[];
+  var avant=F.devoirs.length;
+  F.devoirs=F.devoirs.filter(function(t){return !(t.synced&&!t.pending&&!vus[t.id]&&enCours.indexOf(t.id)<0);});
+  if(F.devoirs.length!==avant)chg=true;
+  if(chg){sauver();majVue();}
+}
+function propre(o){var c=JSON.parse(JSON.stringify(o));['pending','synced','etat','valideParent','valideLe','remoteParent'].forEach(function(k){delete c[k];});return c;}
+function aEnvoyer(item){item.pending=true;sauver();pousser();}
+function aSupprimer(id,synced){if(synced&&D.aSuppr.indexOf(id)<0){D.aSuppr.push(id);sauver();}pousser();}
+function pousser(){
+  if(!enLigne()||FB.parent||FB.envoi)return;
+  var taches=[];
+  Object.keys(D.joueurs).forEach(function(jid){
+    if(jid==='local')return;
+    var F=D.joueurs[jid];
+    F.devoirs.forEach(function(t){if(t.pending)taches.push({jid:jid,type:'devoir',item:t});});
+    F.seances.forEach(function(s){if(s.pending)taches.push({jid:jid,type:'seance',item:s});});
+  });
+  if(!taches.length&&!D.aSuppr.length)return;
+  FB.envoi=true;
+  var p=taches.map(function(x){
+    return refEl(x.item.id).set({joueur:x.jid,type:x.type,maj:Date.now(),d:propre(x.item)},{merge:true})
+      .then(function(){x.item.pending=false;x.item.synced=true;},function(e){console.warn('Envoi impossible',e);});
+  });
+  D.aSuppr.slice().forEach(function(id){
+    p.push(refEl(id).delete().then(function(){D.aSuppr=D.aSuppr.filter(function(z){return z!==id;});},function(){D.aSuppr=D.aSuppr.filter(function(z){return z!==id;});}));
+  });
+  Promise.all(p).then(function(){
+    FB.envoi=false;sauver();
+    var reste=Object.keys(D.joueurs).some(function(jid){var F=D.joueurs[jid];return jid!=='local'&&(F.devoirs.some(function(t){return t.pending;})||F.seances.some(function(x){return x.pending;}));});
+    if(reste&&taches.some(function(x){return !x.item.pending;}))setTimeout(pousser,0);
+  });
+}
+function donnees(jid){if(FB.parent&&REMOTE.pret)return REMOTE.par[jid]||{devoirs:[],seances:[],titres:{}};return fiche(jid);}
+function statutSync(){
+  if(FB.etat==='local')return '⚪ cet appareil seulement';
+  if(FB.etat==='en-ligne')return FB.parent?'🟢 compte parent connecté : tous les appareils':'🟢 synchronisé';
+  if(FB.etat==='refus')return '🔴 accès refusé par Firebase (règles à ajouter)';
+  return '🟠 connexion en cours…';
+}
+function connecterParent(){
+  var mail=$('pMail').value.trim(),mdp=$('pMdp').value,garder=$('pGarder').classList.contains('on');
+  if(!mail||!mdp){$('errCode').textContent='Renseignez l’e-mail et le mot de passe du compte parent.';return;}
+  if(!FB.auth){$('errCode').textContent='Connexion impossible : Firebase n’est pas chargé.';return;}
+  $('errCode').textContent='Connexion…';
+  var P=window.firebase.auth.Auth.Persistence;
+  try{localStorage.setItem('hub:parentResterConnecte',JSON.stringify(garder));}catch(e){}
+  FB.auth.setPersistence(garder?P.LOCAL:P.SESSION).then(function(){return FB.auth.signInWithEmailAndPassword(mail,mdp);}).catch(function(e){
+    var c=e&&e.code,m=$('errCode');if(m)m.textContent=(c==='auth/invalid-credential'||c==='auth/wrong-password'||c==='auth/user-not-found')?'E-mail ou mot de passe incorrect.':'Connexion impossible ('+c+').';
+  });
+}
 
 /* ============================ ACTIONS ============================ */
 var A={};
@@ -773,13 +914,13 @@ A.modifier=function(id){
   if(t.type==='lecon'||t.type==='poesie'){var connu=false,g=lecons(t.mat);Object.keys(g).forEach(function(k){if(g[k].indexOf(t.titre)>=0)connu=true;});SA.f.libre=!connu&&!((fiche(joueur().id).titres[t.type==='poesie'?'poesie':t.mat]||[]).indexOf(t.titre)>=0);}
   rendre();
 };
-A.retirer=function(id){var F=fiche(joueur().id);F.devoirs=F.devoirs.filter(function(d){return d.id!==id;});SA.nouveaux=SA.nouveaux.filter(function(x){return x!==id;});if(SA.edit===id){SA.edit=null;SA.type=null;SA.mat=null;}sauver();toast('Devoir supprimé');rendre();};
+A.retirer=function(id){var F=fiche(joueur().id),tr=F.devoirs.filter(function(d){return d.id===id;})[0];if(tr)aSupprimer(id,tr.synced);F.devoirs=F.devoirs.filter(function(d){return d.id!==id;});SA.nouveaux=SA.nouveaux.filter(function(x){return x!==id;});if(SA.edit===id){SA.edit=null;SA.type=null;SA.mat=null;}sauver();toast('Devoir supprimé');rendre();};
 A.finiNoter=function(){SA.verif=true;SA.type=null;SA.mat=null;SA.edit=null;rendre();};
 A.jeVerifie=function(){SA.verif=false;rendre();};
 A.jaiVerifie=function(){
   var F=fiche(joueur().id),n=0;
-  F.devoirs.forEach(function(t){if(SA.nouveaux.indexOf(t.id)>=0){t.verifie=true;t.etat='a_valider';n++;}});
-  sauver();
+  F.devoirs.forEach(function(t){if(SA.nouveaux.indexOf(t.id)>=0){t.verifie=true;t.etat='a_valider';t.pending=true;n++;}});
+  sauver();pousser();
   alerteParent('Défi Devoirs : '+n+' devoir'+(n>1?'s':'')+' noté'+(n>1?'s':'')+', liste à valider.');
   SA=null;aller('accueil');toast('Bravo ! Ta liste est prête pour papa ou maman');
 };
@@ -798,7 +939,7 @@ A.oubli=function(k){D.run.oubli[k]=!D.run.oubli[k];sauver();rendre();};
 A.terminer=terminerSeance;
 A.fermer=fermerModal;
 A.fermerAccueil=function(){fermerModal();aller('accueil');};
-A.validerParentSeance=function(arg){var p=arg.split('|');fermerModal();demanderCode(function(){var s=fiche(p[0]).seances.filter(function(x){return x.id===p[1];})[0];if(s){s.valideParent=true;s.valideLe=Date.now();sauver();}toast('Séance validée');setParent(false);aller('accueil');});};
+A.validerParentSeance=function(arg){var p=arg.split('|');fermerModal();demanderCode(function(){if(FB.parent){refEl(p[1]).update({parent:{valide:true,le:Date.now()}}).catch(function(){});}var s=fiche(p[0]).seances.filter(function(x){return x.id===p[1];})[0];if(s){s.valideParent=true;s.valideLe=Date.now();sauver();}toast('Séance validée');setParent(false);aller('accueil');});};
 A.progres=function(){aller('progres');};
 A.parent=ouvrirParent;
 A.oeil=function(id){var i=$(id);if(i)i.type=i.type==='password'?'text':'password';};
@@ -806,19 +947,19 @@ A.creerCode=creerCode;
 A.entrerCode=entrerCode;
 A.codeOublie=function(){modal('<h2>Code oublié ?</h2><p>Vous pouvez effacer le code et en créer un nouveau. Les devoirs et séances sont conservés.</p><div class="rangee"><button data-act="fermer">Annuler</button><button class="btn-p" data-act="codeEffacer">Effacer le code</button></div>');};
 A.codeEffacer=function(){D.code=null;sauver();fermerModal();demanderCode(apresCode||function(){aller('parent');});};
-A.quitterParent=function(){setParent(false);toast('Mode Parent fermé');aller('accueil');};
+A.quitterParent=function(){var garder=false;try{garder=JSON.parse(localStorage.getItem('hub:parentResterConnecte'))===true;}catch(e){}if(FB.parent&&!garder&&FB.auth)FB.auth.signOut();setParent(false);toast('Mode Parent fermé');aller('accueil');};
 A.onglet=function(o){PV.onglet=o;rendre();};
 A.pj=function(id){PV.joueur=id;rendre();};
-A.pValider=function(id){var t=fiche(PV.joueur).devoirs.filter(function(d){return d.id===id;})[0];if(t){t.etat='valide';t.valideLe=Date.now();sauver();}rendre();};
-A.pValiderTout=function(){fiche(PV.joueur).devoirs.forEach(function(t){if(t.etat!=='valide'){t.etat='valide';t.valideLe=Date.now();}});sauver();toast('Tout est validé');rendre();};
+A.pValider=function(id){if(FB.parent){refEl(id).update({parent:{valide:true,le:Date.now()}}).then(function(){toast('Devoir validé');},function(){toast('Validation impossible pour le moment');});return;}var t=fiche(PV.joueur).devoirs.filter(function(d){return d.id===id;})[0];if(t){t.etat='valide';t.valideLe=Date.now();sauver();}rendre();};
+A.pValiderTout=function(){if(FB.parent){var b=FB.db.batch();donnees(PV.joueur).devoirs.forEach(function(t){if(t.etat!=='valide')b.update(refEl(t.id),{parent:{valide:true,le:Date.now()}});});b.commit().then(function(){toast('Tout est validé');},function(){toast('Validation impossible pour le moment');});return;}fiche(PV.joueur).devoirs.forEach(function(t){if(t.etat!=='valide'){t.etat='valide';t.valideLe=Date.now();}});sauver();toast('Tout est validé');rendre();};
 A.pSuppr=function(id){modal('<h2>Supprimer ce devoir ?</h2><div class="rangee"><button data-act="fermer">Annuler</button><button class="btn-p" data-act="pSupprOk" data-arg="'+id+'">Supprimer</button></div>');};
-A.pSupprOk=function(id){var F=fiche(PV.joueur);F.devoirs=F.devoirs.filter(function(d){return d.id!==id;});sauver();fermerModal();toast('Devoir supprimé');rendre();};
-A.pValiderSeance=function(id){var s=fiche(PV.joueur).seances.filter(function(x){return x.id===id;})[0];if(s){s.valideParent=true;s.valideLe=Date.now();sauver();}toast('Séance validée');rendre();};
+A.pSupprOk=function(id){if(FB.parent){fermerModal();refEl(id).delete().then(function(){toast('Devoir supprimé');},function(){toast('Suppression impossible');});return;}var F=fiche(PV.joueur);F.devoirs=F.devoirs.filter(function(d){return d.id!==id;});sauver();fermerModal();toast('Devoir supprimé');rendre();};
+A.pValiderSeance=function(id){if(FB.parent){refEl(id).update({parent:{valide:true,le:Date.now()}}).then(function(){toast('Séance validée');},function(){toast('Validation impossible pour le moment');});return;}var s=fiche(PV.joueur).seances.filter(function(x){return x.id===id;})[0];if(s){s.valideParent=true;s.valideLe=Date.now();sauver();}toast('Séance validée');rendre();};
 A.rCopier=function(){var t=$('rapTxt');t.select();var ok=false;try{if(navigator.clipboard){navigator.clipboard.writeText(t.value);ok=true;}else ok=document.execCommand('copy');}catch(e){}toast(ok?'Rapport copié':'Sélectionnez le texte et copiez-le');};
 A.rTxt=function(){telecharger('rapport-defi-devoirs-'+fmtISO(aujourdhui())+'.txt',texteRapport(PV.joueur),'text/plain');};
 A.rImprimer=function(){$('impression').textContent=texteRapport(PV.joueur);window.print();};
 A.rHub=function(){
-  var F=fiche(PV.joueur),nom=nomDe(PV.joueur);
+  var F=donnees(PV.joueur),nom=nomDe(PV.joueur);
   HubRapport.ouvrir({outil:{id:'defi-devoirs',titre:'Défi Devoirs',version:'v'+VERSION},passages:F.seances.map(function(s){return {date:s.date,joueur:nom,score:s.tenus,total:s.nbTaches,dureeSec:Math.round(s.travailSec+s.perduSec),version:'v'+VERSION,
     questions:s.taches.map(function(t,i){return {n:i+1,ref:mat(t.mat).n,comp:t.type,compLabel:TYPES[t.type]?TYPES[t.type].n:t.type,type:'tache',enonce:t.desc,reponse:t.fait?duree(t.tempsSec):'pas fait',attendu:t.objectif+' min',ok:t.fait&&t.tempsSec<=t.objectif*60,tempsSec:Math.round(t.tempsSec),aide:s.incompr.filter(function(x){return x.tache===t.id;}).length};})};})});
 };
@@ -849,11 +990,19 @@ document.addEventListener('click',function(e){
   e.preventDefault();A[act](el.getAttribute('data-arg'),el);
 });
 $('fond').addEventListener('click',function(e){if(e.target===$('fond')&&!$('modal').querySelector('[data-act="creerCode"],[data-act="entrerCode"]'))fermerModal();});
-document.addEventListener('keydown',function(e){if(e.key==='Enter'&&$('fond').className==='on'){var b=$('modal').querySelector('.btn-p');if(b&&e.target.tagName==='INPUT'){e.preventDefault();b.click();}}});
-document.addEventListener('hub:joueurs',function(){if(ECRAN==='accueil')rendre();});
+A.garder=function(a,el){el.classList.toggle('on');};
+A.connecterParent=connecterParent;
+A.deconnecterCompte=function(){if(FB.auth)FB.auth.signOut().then(function(){toast('Compte parent déconnecté');setParent(false);aller('accueil');});};
+document.addEventListener('keydown',function(e){if(e.key==='Enter'&&$('fond').className==='on'){var b=(e.target.id==='code1'||e.target.id==='code2')?$('modal').querySelector('[data-act="creerCode"],[data-act="entrerCode"]'):e.target.id==='pMail'||e.target.id==='pMdp'?$('modal').querySelector('[data-act="connecterParent"]'):$('modal').querySelector('.btn-p');if(b&&e.target.tagName==='INPUT'){e.preventDefault();b.click();}}});
+document.addEventListener('hub:joueurs',function(){if(ECRAN==='accueil')rendre();if(enLigne()&&!FB.parent)ecouterFb();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ECRAN==='travail')tic();});
 /* Démarrage après le chargement de hub-commun.js (joueur reconnu depuis l'accueil du hub) */
-function demarrage(){var j=joueur();if(D.run&&j&&D.run.jid===j.id)ECRAN='travail';rendre();}
+function demarrage(){
+  var j=joueur();if(D.run&&j&&D.run.jid===j.id)ECRAN='travail';rendre();
+  demarrerFb();
+  var q='';try{q=new URLSearchParams(location.search).get('parent')||'';}catch(e){}
+  if(q==='valider'&&ECRAN!=='travail'){PV.onglet='valider';ouvrirParent();}
+}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',demarrage);else demarrage();
 </script>
 <script src="hub-commun.js"></script>
