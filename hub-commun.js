@@ -1,4 +1,4 @@
-/* hub-commun.js - VERSION 1.5 (2026-12-05)  [1.5 : resultats centralises dans Firebase (collection « resultats »), lus par l'Espace Parent ; 1.4 : Espace Parent plein ecran, onglets en bas (Resume, Enfants, Resultats, Rapport, Reglages), enregistrement automatique ; 1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
+/* hub-commun.js - VERSION 1.6 (2026-12-05)  [1.6 : liste Quiz Math Foot / Chrono Devoirs (classe/liste) alignee sur les enfants du hub, renommages repercutes ; 1.5 : resultats centralises dans Firebase (collection « resultats »), lus par l'Espace Parent ; 1.4 : Espace Parent plein ecran, onglets en bas (Resume, Enfants, Resultats, Rapport, Reglages), enregistrement automatique ; 1.3 : joueurs centralises Firebase (HubJoueur) ; 1.2 : rapport pour analyse (HubRapport) ; lien d'evitement « Aller au contenu » respecte ; 1.1 : barre « Retour aux jeux »]
    Partage entre tous les outils du hub « Mes jeux pour apprendre » :
    1. barre fixe en HAUT avec le bouton « ← Retour aux jeux » (retour au hub) ;
    2. Mode Parent partage (code) pour les outils qui n'ont pas leur propre Mode Parent ;
@@ -17,7 +17,7 @@
 (function () {
   "use strict";
   if (window.HubCommun) return;
-  var VERSION = "1.5";
+  var VERSION = "1.6";
   var K_HIST = "hub:historique", K_CODE = "hub:codeParent", K_SESS = "hub:parentActif", K_ONG = "hub:parentOnglet", K_RESTER = "hub:parentResterConnecte", K_CATA = "hub:catalogue", MAX = 500;
   var enIframe = false;
   try { enIframe = window.self !== window.top; } catch (e) { enIframe = true; }
@@ -578,7 +578,7 @@
       };
       var stop = auth.onAuthStateChanged(function (u) {
         stop();
-        if (u) { ecouterJoueurs(); ecouterResultats(); envoyerResultats(); }
+        if (u) { ecouterJoueurs(); ecouterResultats(); envoyerResultats(); synchroClasse(); }
         else auth.signInAnonymously().then(function () { ecouterJoueurs(); envoyerResultats(); }).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur : connexion impossible", e); });
       });
     }).catch(function (e) { fbEtat = "hors-ligne"; console.warn("HubJoueur", e); });
@@ -618,6 +618,7 @@
   }
   function envoyer() {
     var cfg = cfgJoueurs();
+    if (fbDb && estParentFb()) synchroClasse();
     if (!cfg.nonSync || !fbDb || !estParentFb()) { majEtatEnfants(); return; }
     var aEcrire = { joueurs: cfg.joueurs, attributions: cfg.attributions, maj: cfg.maj };
     fbDb.collection("hub").doc("joueurs").set(aEcrire).then(function () {
@@ -629,6 +630,49 @@
       if (e && e.code === "permission-denied") fbEtat = "refus";
       majEtatEnfants();
     });
+  }
+  /* ---------- v1.6 : Quiz Math Foot et Chrono Devoirs utilisent la liste Firebase « classe/liste ».
+     Avec le compte parent connecté, on y recopie les enfants du hub, et on répercute les renommages
+     (profil Quiz « eleves/{nom} » et données Chrono « chrono/{nom} » déplacés sous le nouveau prénom). */
+  var K_RENOMS = "hub:renommagesAFaire", classeEnCours = false;
+  function docNom(n) { return String(n).replace(/\//g, "_").trim(); }
+  function deplacerSousCollection(source, cible, nom) {
+    return source.collection(nom).get().then(function (q) {
+      var p = []; q.forEach(function (d) { p.push(cible.collection(nom).doc(d.id).set(d.data()).then(function () { return d.ref.delete(); })); });
+      return Promise.all(p);
+    });
+  }
+  function renommerAilleurs(ancien, nouveau) {
+    var FV = window.firebase.firestore.FieldValue, liste = fbDb.collection("classe").doc("liste");
+    var eA = fbDb.collection("eleves").doc(docNom(ancien)), eN = fbDb.collection("eleves").doc(docNom(nouveau));
+    var cA = fbDb.collection("chrono").doc(docNom(ancien)), cN = fbDb.collection("chrono").doc(docNom(nouveau));
+    return liste.set({ noms: FV.arrayUnion(nouveau) }, { merge: true })
+      .then(function () { return Promise.all([eA.get(), eN.get()]); })
+      .then(function (r) { if (r[0].exists && !r[1].exists) return eN.set(r[0].data()).then(function () { return eA.delete(); }); })
+      .then(function () { return cA.get(); })
+      .then(function (d) {
+        return (d.exists ? cN.set(d.data(), { merge: true }) : Promise.resolve())
+          .then(function () { return deplacerSousCollection(cA, cN, "seances"); })
+          .then(function () { return deplacerSousCollection(cA, cN, "jeux"); })
+          .then(function () { return d.exists ? cA.delete() : null; });
+      })
+      .then(function () { return liste.set({ noms: FV.arrayRemove(ancien) }, { merge: true }); });
+  }
+  function synchroClasse() {
+    if (classeEnCours || !fbDb || !estParentFb() || !window.firebase || !window.firebase.firestore) return;
+    var noms = cfgJoueurs().joueurs.map(function (j) { return j.nom; });
+    var rn = lire(K_RENOMS, []);
+    classeEnCours = true;
+    var suite = Promise.resolve();
+    rn.forEach(function (r) {
+      suite = suite.then(function () { return renommerAilleurs(r.ancien, r.nouveau); }).then(function () {
+        ecrire(K_RENOMS, lire(K_RENOMS, []).filter(function (x) { return !(x.ancien === r.ancien && x.nouveau === r.nouveau); }));
+      });
+    });
+    suite.then(function () {
+      if (noms.length) return fbDb.collection("classe").doc("liste").set({ noms: window.firebase.firestore.FieldValue.arrayUnion.apply(null, noms) }, { merge: true });
+    }).catch(function (e) { console.warn("Mise à jour de la liste Quiz / Chrono impossible", e); })
+      .then(function () { classeEnCours = false; });
   }
   function majEtatEnfants() { var z = $("hubc-etat"); if (!z) return; var e = texteEtat(); z.className = "hubc-etat " + e.c; z.textContent = e.t; var cx = $("hubc-cx-enf"); if (cx) cx.hidden = estParentFb() || location.protocol === "file:"; }
   function aLeJeu(cfg, href, id) {
@@ -696,6 +740,7 @@
       if (c.joueurs.some(function (y) { return y.id !== x.id && y.nom.toLowerCase() === nom.toLowerCase(); })) { msg("Un autre enfant s’appelle déjà « " + nom + " »."); return; }
       msg("");
       if (x.nom === nom && x.emoji === emo) return;
+      if (x.nom !== nom) { var rn = lire(K_RENOMS, []); rn.push({ ancien: x.nom, nouveau: nom }); ecrire(K_RENOMS, rn); }   /* v1.6 : à répercuter dans Quiz Math Foot et Chrono */
       x.nom = nom; x.emoji = emo; sauver(c);
       var b = corps.querySelector(".hubc-enf.on"); if (b) b.textContent = emo + " " + nom;
     };
