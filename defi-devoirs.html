@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Défi Devoirs — v1.1</title>
+<title>Défi Devoirs — v1.2</title>
 <meta name="hub" content='{"titre":"Défi Devoirs","texte":"Note tes devoirs, fais-les un par un et bats ton record sans rien oublier.","emoji":"🎯","couleur":"bleu","section":"devoirs","etiquette":"Devoirs","bouton":"▶ C’est parti"}'>
 <meta name="hub-parent" content="propre">
 <style>
@@ -98,7 +98,7 @@ table.t th,table.t td{border-bottom:1px solid #E3EEF9;padding:6px 4px;text-align
     <div class="qui" id="qui"></div>
   </header>
   <main id="ecran"></main>
-  <footer>Défi Devoirs · v1.1 · 06/12/2026</footer>
+  <footer>Défi Devoirs · v1.2 · 06/12/2026</footer>
 </div>
 <div id="fond"><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
@@ -106,12 +106,13 @@ table.t th,table.t td{border-bottom:1px solid #E3EEF9;padding:6px 4px;text-align
 
 <script>
 "use strict";
-/* Défi Devoirs v1.1 (06/12/2026) — v1.1 : devoirs et séances synchronisés (Firebase), validation par le compte parent depuis n'importe quel appareil, alerte ntfy cliquable.
+/* Défi Devoirs v1.2 (06/12/2026) — v1.2 : les devoirs et séances notés avant la synchronisation (v1.0) sont envoyés en ligne au premier lancement.
+   v1.1 (06/12/2026) — v1.1 : devoirs et séances synchronisés (Firebase), validation par le compte parent depuis n'importe quel appareil, alerte ntfy cliquable.
    v1.0 (06/12/2026) — remplace Chrono Devoirs.
    Saisie des devoirs par l'enfant, contrôle par le parent, une tâche à la fois, pauses et temps perdu.
    Données : localStorage (cet appareil) ; résultats des séances envoyés au hub (HubHistorique -> Firebase).
    Alerte parent : application ntfy (canal saisi dans le Mode Parent, jamais écrit dans ce code). */
-var VERSION = '1.1';
+var VERSION = '1.2';
 var CLE = 'defiDevoirs_v1';
 var MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 var JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
@@ -997,7 +998,15 @@ document.addEventListener('keydown',function(e){if(e.key==='Enter'&&$('fond').cl
 document.addEventListener('hub:joueurs',function(){if(ECRAN==='accueil')rendre();if(enLigne()&&!FB.parent)ecouterFb();});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&ECRAN==='travail')tic();});
 /* Démarrage après le chargement de hub-commun.js (joueur reconnu depuis l'accueil du hub) */
+/* v1.2 : reprise des données notées avec la v1.0 (restées sur l'appareil) */
+function migrer(){
+  if(D.migre12)return;
+  Object.keys(D.joueurs).forEach(function(jid){if(jid==='local')return;var F=D.joueurs[jid];
+    F.devoirs.forEach(function(t){if(!t.synced)t.pending=true;});F.seances.forEach(function(x){if(!x.synced)x.pending=true;});});
+  D.migre12=true;sauver();
+}
 function demarrage(){
+  migrer();
   var j=joueur();if(D.run&&j&&D.run.jid===j.id)ECRAN='travail';rendre();
   demarrerFb();
   var q='';try{q=new URLSearchParams(location.search).get('parent')||'';}catch(e){}
