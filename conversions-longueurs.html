@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <!--
   Conversions de longueurs — Le tableau des longueurs (CM1/CM2)
+  v1.4 (05/12/2026) : joueurs centralisés
+    - l’enfant choisi sur l’accueil du hub (liste Firebase, hub-commun.js / HubJoueur) est reconnu :
+      créé automatiquement dans ce jeu, partie lancée sans écran « Qui joue ? »
+    - onglet Joueurs du Mode Parent : liste gérée depuis l’accueil du hub
+    - ouvert hors du hub : fonctionnement inchangé
   v1.3 (19/11/2026) : intégration au hub
     - balise meta « hub » (carte d’accueil créée par le robot a-publier)
     - chaque partie terminée est enregistrée dans l’historique commun du hub (HubHistorique) :
@@ -239,7 +244,7 @@
 <div class="app">
   <header class="haut">
     <span class="titre">📏 Le tableau des longueurs</span>
-    <span class="badge-version">v1.3</span>
+    <span class="badge-version">v1.4</span>
   </header>
 
   <!-- ===== CHOIX DU JOUEUR ===== -->
@@ -267,7 +272,7 @@
       </div>
       <div class="rangee" style="margin-top:16px;">
         <button class="btn btn-secondaire" onclick="imprimerFiche()">🖨️ Fiche à imprimer</button>
-        <button class="btn btn-ghost" onclick="ecranJoueur()">Changer de joueur</button>
+        <button class="btn btn-ghost" id="btn-changer-joueur" onclick="ecranJoueur()">Changer de joueur</button>
       </div>
     </div>
   </section>
@@ -365,9 +370,12 @@
       </div>
 
       <div class="panneau actif" id="p-joueurs">
+        <div class="conseil" id="note-hub" style="display:none; margin:0 0 12px;"></div>
         <div id="liste-joueurs-parent"></div>
-        <label class="lbl" for="nouveau-joueur">Ajouter un joueur</label>
-        <div class="rangee"><input class="champ" id="nouveau-joueur" placeholder="Prénom" style="flex:1;"><button class="btn btn-primaire btn-petit" onclick="ajouterJoueur()">Ajouter</button></div>
+        <div id="ajout-local">
+          <label class="lbl" for="nouveau-joueur">Ajouter un joueur</label>
+          <div class="rangee"><input class="champ" id="nouveau-joueur" placeholder="Prénom" style="flex:1;"><button class="btn btn-primaire btn-petit" onclick="ajouterJoueur()">Ajouter</button></div>
+        </div>
       </div>
 
       <div class="panneau" id="p-reglages">
@@ -411,7 +419,7 @@
     <button class="btn btn-ghost btn-large" onclick="ecranJoueur()">← Quitter le Mode Parent</button>
   </section>
 
-  <footer class="pied">Le tableau des longueurs · v1.3 · données enregistrées sur cet appareil uniquement</footer>
+  <footer class="pied">Le tableau des longueurs · v1.4 · données enregistrées sur cet appareil uniquement</footer>
 </div>
 
 <div class="voile" id="voile"><div class="modale" id="modale"></div></div>
@@ -423,7 +431,7 @@
 /* ============================================================
    CONSTANTES
    ============================================================ */
-const VERSION = "v1.3";
+const VERSION = "v1.4";
 const NB = " ";
 const U = ["km","hm","dam","m","dm","cm","mm"];
 const NOMS_U = {km:"kilomètre", hm:"hectomètre", dam:"décamètre", m:"mètre", dm:"décimètre", cm:"centimètre", mm:"millimètre"};
@@ -485,6 +493,29 @@ function reglages(){ return Object.assign({nbQuestions:6}, lire(CLES.R, {})); }
 function joueurCourant(){ return joueurs().find(j => j.nom === ETAT.joueur) || {nom:ETAT.joueur, aide:false, virgules:false}; }
 
 let ETAT = { joueur:null, filtreHist:"__tous__" };
+
+/* ============================================================
+   JOUEURS CENTRALISÉS (hub-commun.js : HubJoueur)
+   L’enfant choisi sur l’accueil du hub est créé ici s’il n’existe pas, puis utilisé directement.
+   Lien gardé par l’identifiant du hub (hubId) : un changement de prénom dans le hub suit.
+   ============================================================ */
+function joueurHub(){ try{ return (window.HubJoueur && window.HubJoueur.actif()) || null; }catch(e){ return null; } }
+function gereParHub(){ try{ return !!(window.HubJoueur && window.HubJoueur.liste().length); }catch(e){ return false; } }
+function synchroJoueurHub(){
+  const h = joueurHub();
+  if(!h) return null;
+  const js = joueurs();
+  let j = js.find(x => x.hubId === h.id) || js.find(x => !x.hubId && x.nom.toLowerCase() === h.nom.toLowerCase());
+  if(!j){ j = Object.assign({nom:"", aide:false, virgules:false}, {nom:h.nom, hubId:h.id}); js.push(j); }
+  else if(j.nom !== h.nom){
+    const ancien = j.nom; j.nom = h.nom;
+    ecrire(CLES.S, sessions().map(s => { if(s.joueur === ancien) s.joueur = h.nom; return s; }));
+  }
+  j.hubId = h.id;
+  ecrire(CLES.J, js);
+  ETAT.joueur = h.nom;
+  return h;
+}
 let J = null; // partie en cours
 
 /* ============================================================
@@ -518,6 +549,7 @@ function afficher(id){
   window.scrollTo(0,0);
 }
 function ecranJoueur(){
+  if(synchroJoueurHub()){ ecranMenu(); return; }
   const js = joueurs();
   const z = $("liste-joueurs");
   if(!js.length){
@@ -531,8 +563,10 @@ function ecranJoueur(){
   afficher("ecran-joueur");
 }
 function ecranMenu(){
+  synchroJoueurHub();
   if(!ETAT.joueur){ ecranJoueur(); return; }
   $("menu-bonjour").textContent = "Bonjour " + ETAT.joueur + NB + "!";
+  $("btn-changer-joueur").style.display = joueurHub() ? "none" : "";
   const ss = sessions().filter(s => s.joueur === ETAT.joueur);
   for(let n=1;n<=4;n++){
     const sn = ss.filter(s => s.niveau === n);
@@ -1174,10 +1208,18 @@ function ongletParent(p){
 }
 function rendreJoueursParent(){
   const js = joueurs(); const z = $("liste-joueurs-parent");
+  const hub = gereParHub(), h = joueurHub();
+  $("note-hub").style.display = hub ? "block" : "none";
+  $("ajout-local").style.display = hub ? "none" : "block";
+  if(hub){
+    $("note-hub").innerHTML = "🔗 Les joueurs se gèrent dans l’accueil du hub (🔒 Parent → 👥 Enfants). Ils arrivent ici tout seuls." +
+      (h ? "<br>Joueur actuel" + NB + ": <strong>" + esc(h.nom) + "</strong>" : "");
+  }
   if(!js.length){ z.innerHTML = "<p class='vide'>Aucun joueur. Ajoute un prénom ci-dessous.</p>"; return; }
   z.innerHTML = js.map((j,i) => "<div class='ligne-joueur'><span class='nom'>"+esc(j.nom)+"</span>" +
+    (j.hubId && hub ? "<span class='pastille'>🔗 hub</span>" :
     "<button class='btn btn-secondaire btn-petit' data-ren='"+i+"'>✏️ Renommer</button>" +
-    "<button class='btn btn-secondaire btn-petit' data-sup='"+i+"'>🗑️ Supprimer</button></div>").join("");
+    "<button class='btn btn-secondaire btn-petit' data-sup='"+i+"'>🗑️ Supprimer</button>") + "</div>").join("");
   z.querySelectorAll("[data-ren]").forEach(b => b.onclick = () => renommerJoueur(+b.dataset.ren));
   z.querySelectorAll("[data-sup]").forEach(b => b.onclick = () => supprimerJoueur(+b.dataset.sup));
 }
@@ -1386,6 +1428,11 @@ function init(){
   $("pc-code2").addEventListener("keydown", ev => { if(ev.key === "Enter") creerCode(); });
   $("nouveau-joueur").addEventListener("keydown", ev => { if(ev.key === "Enter") ajouterJoueur(); });
   $("voile").addEventListener("click", ev => { if(ev.target.id === "voile") fermerModale(); });
+  if(window.HubJoueur) window.HubJoueur.surChangement(() => {
+    if(typeof J !== "undefined" && J) return; // jamais pendant une partie
+    const ecr = document.querySelector(".ecran.actif");
+    if(ecr && (ecr.id === "ecran-joueur" || ecr.id === "ecran-menu")) ecranJoueur();
+  });
   ecranJoueur();
 }
 document.addEventListener("DOMContentLoaded", init);

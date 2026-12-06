@@ -29,6 +29,8 @@
   |         |            | en date locale. Données existantes conservées (même clé).        |
   | 2.1     | 2026-11-09 | Intégration de hub-commun.js (barre « ← Retour aux jeux ») ;     |
   |         |            | meta hub-parent=propre ; bouton Retour maison retiré (doublon).  |
+  | 2.2     | 2026-12-05 | Joueurs centralisés : la liste des joueurs (tâches partagées)     |
+  |         |            | vient de l'accueil du hub (HubJoueur, Firebase).                  |
 -->
 <style>
   :root{
@@ -338,7 +340,7 @@
 
   <footer>
     <button class="btn-parent" id="btn-mode-parent">👨‍👩‍👧 Mode Parent</button>
-    <div class="version">Level Up Zone v2.1 — progression sauvegardée automatiquement</div>
+    <div class="version">Level Up Zone v2.2 — progression sauvegardée automatiquement</div>
   </footer>
 </div>
 
@@ -395,7 +397,7 @@
 <div id="zoneImpression"></div>
 
 <script>
-const VERSION = '2.1';
+const VERSION = '2.2';
 const STORAGE_KEY = 'levelupzone:progress';
 const CLE_CODE = 'levelupzone:codeParent';
 const MAX_JOURS_ARCHIVES = 365;
@@ -783,7 +785,7 @@ function htmlJoueurs(){
       </span></div>`;
     }
   });
-  html += `<div class="titre-p">➕ Ajouter un joueur</div>
+  html += `${(function(){try{return window.HubJoueur&&window.HubJoueur.liste().length;}catch(e){return 0;}})()?'<p class="aide-p">🔗 Les joueurs viennent de l’accueil du hub (🔒 Parent → 👥 Enfants) : ils se mettent à jour tout seuls.</p>':''}<div class="titre-p">➕ Ajouter un joueur</div>
     <div class="rangee"><input type="text" id="input-nouveau-joueur" placeholder="Prénom" maxlength="20">
     <button class="mini-btn" data-action="ajouter-joueur">Ajouter</button></div>
     <p class="aide-p">Supprimer un joueur ne supprime pas l'historique déjà enregistré.</p>`;
@@ -1080,6 +1082,21 @@ $('fichier-import').addEventListener('change', e => {
 
 loadRecord();
 render();
+
+/* JOUEURS CENTRALISÉS : la liste des joueurs (tâches partagées) vient de l'accueil du hub (HubJoueur, Firebase).
+   Le script commun du hub se charge après ce script : on synchronise quand la page est prête. */
+function synchroParticipantsHub(){
+  var l = [];
+  try{ l = (window.HubJoueur && window.HubJoueur.liste()) || []; }catch(e){ l = []; }
+  if(!l.length) return;
+  var noms = l.map(function(j){ return j.nom; });
+  if(JSON.stringify(noms) === JSON.stringify(record.participants)) return;
+  record.participants = noms; saveRecord(); render();
+}
+window.addEventListener("load", function(){
+  synchroParticipantsHub();
+  if(window.HubJoueur) window.HubJoueur.surChangement(synchroParticipantsHub);
+});
 </script>
 <!-- hub-commun : barre « Retour aux jeux » du hub -->
 <script src="hub-commun.js"></script>
