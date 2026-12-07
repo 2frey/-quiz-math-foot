@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
-<title>Défi Devoirs — v1.2</title>
+<title>Défi Devoirs — v1.3</title>
 <meta name="hub" content='{"titre":"Défi Devoirs","texte":"Note tes devoirs, fais-les un par un et bats ton record sans rien oublier.","emoji":"🎯","couleur":"bleu","section":"devoirs","etiquette":"Devoirs","bouton":"▶ C’est parti"}'>
 <meta name="hub-parent" content="propre">
 <style>
@@ -98,7 +98,7 @@ table.t th,table.t td{border-bottom:1px solid #E3EEF9;padding:6px 4px;text-align
     <div class="qui" id="qui"></div>
   </header>
   <main id="ecran"></main>
-  <footer>Défi Devoirs · v1.2 · 06/12/2026</footer>
+  <footer>Défi Devoirs · v1.3 · 06/12/2026</footer>
 </div>
 <div id="fond"><div id="modal" role="dialog" aria-modal="true"></div></div>
 <div id="toast" role="status"></div>
@@ -106,13 +106,14 @@ table.t th,table.t td{border-bottom:1px solid #E3EEF9;padding:6px 4px;text-align
 
 <script>
 "use strict";
-/* Défi Devoirs v1.2 (06/12/2026) — v1.2 : les devoirs et séances notés avant la synchronisation (v1.0) sont envoyés en ligne au premier lancement.
+/* Défi Devoirs v1.3 (06/12/2026) — v1.3 : le joueur choisit les devoirs qu'il fait, dans l'ordre où il les touche (tous jours confondus).
+   v1.2 (06/12/2026) — v1.2 : les devoirs et séances notés avant la synchronisation (v1.0) sont envoyés en ligne au premier lancement.
    v1.1 (06/12/2026) — v1.1 : devoirs et séances synchronisés (Firebase), validation par le compte parent depuis n'importe quel appareil, alerte ntfy cliquable.
    v1.0 (06/12/2026) — remplace Chrono Devoirs.
    Saisie des devoirs par l'enfant, contrôle par le parent, une tâche à la fois, pauses et temps perdu.
    Données : localStorage (cet appareil) ; résultats des séances envoyés au hub (HubHistorique -> Firebase).
    Alerte parent : application ntfy (canal saisi dans le Mode Parent, jamais écrit dans ce code). */
-var VERSION = '1.2';
+var VERSION = '1.3';
 var CLE = 'defiDevoirs_v1';
 var MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
 var JOURS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
@@ -232,11 +233,12 @@ function rendre(){
   clearInterval(timer);timer=null;
   var j=joueur();
   $('qui').textContent=j?'👤 '+j.nom:'👤 ?';
+  var meme=(ECRAN===rendre.der);rendre.der=ECRAN;
   var f=VUES[ECRAN]||VUES.accueil;
   $('ecran').innerHTML=f();
   typo($('ecran'));
   if(ECRAN==='travail')timer=setInterval(tic,1000);
-  window.scrollTo(0,0);
+  if(!meme)window.scrollTo(0,0);
 }
 function aller(e){ECRAN=e;rendre();}
 var toastT=null;
@@ -390,26 +392,39 @@ VUES.verif=function(){
 };
 
 /* ---------- FAIRE : choix du jour ---------- */
+var CHOIX=null;
 VUES.faire=function(){
   var F=fiche(joueur().id),auj=fmtISO(aujourdhui()),jours={};
   F.devoirs.forEach(function(t){if(!t.fait&&t.jour>=auj)(jours[t.jour]=jours[t.jour]||[]).push(t);});
   var cles=Object.keys(jours).sort(),h='<h2>Quels devoirs fais-tu ?</h2>';
   if(!cles.length)return h+'<div class="carte"><p>Tous tes devoirs sont faits, bravo ! Si tu en as d’autres, note-les d’abord.</p></div><button class="btn-g" data-act="noter"><span class="ic">➕</span>Noter mes devoirs</button><button class="btn-g" data-act="accueil"><span class="ic">⬅</span>Retour</button>';
+  var tous=[];cles.forEach(function(k){jours[k].forEach(function(t){tous.push(t.id);});});
+  if(!CHOIX)CHOIX=jours[cles[0]].map(function(t){return t.id;});
+  CHOIX=CHOIX.filter(function(id){return tous.indexOf(id)>=0;});
+  h+='<p class="petit">Touche les devoirs que tu vas faire, dans l’ordre où tu veux les faire.</p>';
   cles.forEach(function(k){
-    var l=jours[k],tot=l.reduce(function(a,t){return a+(t.objectif||10);},0);
-    h+='<div class="carte"><div class="ligne" style="border:0"><div class="t"><b>Pour '+libJour(k,true)+'</b><div class="petit">'+l.length+' tâche'+(l.length>1?'s':'')+' · environ '+tot+' min</div></div></div>';
-    l.forEach(function(t){h+='<div class="ligne"><div class="t">'+mat(t.mat).e+' '+esc(mat(t.mat).n)+' <span class="petit">· '+esc(desc(t))+'</span></div>'+(t.etat!=='valide'?'<span class="tag av">à valider</span>':'')+'</div>';});
-    h+='<button class="btn-p" style="width:100%;margin-top:8px" data-act="depart" data-arg="'+k+'">🏁 Top départ !</button></div>';
+    var l=jours[k];
+    h+='<div class="carte"><div class="ligne" style="border:0;padding-top:0"><div class="t"><b>Pour '+libJour(k,true)+'</b></div><button style="min-height:36px;padding:4px 10px;font-size:14px" data-act="choixJour" data-arg="'+k+'">'+(l.every(function(t){return CHOIX.indexOf(t.id)>=0;})?'Tout enlever':'Tout prendre')+'</button></div>';
+    l.forEach(function(t){
+      var n=CHOIX.indexOf(t.id);
+      h+='<div class="coche'+(n>=0?' on':'')+'" data-act="choix" data-arg="'+t.id+'"><div class="b">'+(n>=0?(n+1):'')+'</div><div class="t">'+mat(t.mat).e+' '+esc(mat(t.mat).n)+'<div class="petit">'+esc(desc(t))+' · '+(t.objectif||10)+' min</div></div>'+(t.etat!=='valide'?'<span class="tag av">à valider</span>':'')+'</div>';
+    });
+    h+='</div>';
   });
+  var tot=CHOIX.reduce(function(a,id){var t=F.devoirs.filter(function(x){return x.id===id;})[0];return a+(t?(t.objectif||10):0);},0);
+  h+='<div class="err" id="errChoix"></div>';
+  h+='<button class="btn-g btn-p" data-act="depart"><span class="ic">🏁</span>Top départ ! ('+CHOIX.length+' devoir'+(CHOIX.length>1?'s':'')+(CHOIX.length?' · environ '+tot+' min':'')+')</button>';
   return h+'<button class="btn-g" data-act="accueil"><span class="ic">⬅</span>Retour</button>';
 };
 
 /* ---------- SÉANCE ---------- */
 function maintenant(){return Date.now();}
-function demarrer(jour){
+function demarrer(ids){
   var j=joueur(),F=fiche(j.id);
-  var ids=F.devoirs.filter(function(t){return t.jour===jour&&!t.fait;}).map(function(t){return t.id;});
-  if(!ids.length){toast('Rien à faire pour ce jour');return;}
+  ids=(ids||[]).filter(function(id){return F.devoirs.some(function(t){return t.id===id&&!t.fait;});});
+  if(!ids.length){var e=$('errChoix');if(e)e.textContent='Choisis au moins un devoir.';return;}
+  var jour=ids.map(function(id){return F.devoirs.filter(function(t){return t.id===id;})[0].jour;}).sort()[0];
+  CHOIX=null;
   D.run={jid:j.id,jour:jour,ordre:ids,idx:0,debut:maintenant(),cumul:0,seg:maintenant(),pause:null,pauses:[],incompr:[],taches:{},faits:[],alerte:false};
   sauver();aller('travail');
 }
@@ -925,8 +940,10 @@ A.jaiVerifie=function(){
   alerteParent('Défi Devoirs : '+n+' devoir'+(n>1?'s':'')+' noté'+(n>1?'s':'')+', liste à valider.');
   SA=null;aller('accueil');toast('Bravo ! Ta liste est prête pour papa ou maman');
 };
-A.faire=function(){aller('faire');};
-A.depart=function(j){demarrer(j);};
+A.faire=function(){CHOIX=null;aller('faire');};
+A.choix=function(id){var i=CHOIX.indexOf(id);if(i>=0)CHOIX.splice(i,1);else CHOIX.push(id);rendre();};
+A.choixJour=function(k){var F=fiche(joueur().id),auj=fmtISO(aujourdhui()),l=F.devoirs.filter(function(t){return !t.fait&&t.jour===k;}).map(function(t){return t.id;});var tout=l.every(function(id){return CHOIX.indexOf(id)>=0;});if(tout)CHOIX=CHOIX.filter(function(id){return l.indexOf(id)<0;});else l.forEach(function(id){if(CHOIX.indexOf(id)<0)CHOIX.push(id);});rendre();};
+A.depart=function(){demarrer(CHOIX);};
 A.reprendre=function(){var r=D.run;if(r&&!r.pause&&!r.seg)r.seg=maintenant();aller('travail');};
 A.pause=ouvrirPause;
 A.motif=function(m){commencerPause(m);};
